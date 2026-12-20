@@ -122,9 +122,9 @@ Fill in one row per run. Wi-Fi band and router model help when comparing later.
 
 | Measure | Value |
 | --- | --- |
-| Live buffer size and Overall Latency (leg C) | |
+| Live buffer size and Overall Latency (leg C) | Overall Latency 4.44 ms (buffer size not recorded) |
 | Test 3: knock-to-sound gap (A + B + C) | Take 1 (2026-12-20): median 115 ms, range 105 to 121 ms, 16 taps. Take 2: not usable, Live's sound was too quiet under the knock's decay to pair reliably |
-| Estimated hand tracking and detection lag (leg A) | About 100 ms: 115 ms minus 4.5 ms (leg B) minus Live's output latency (not yet recorded, typically 5 to 10 ms) |
+| Estimated hand tracking and detection lag (leg A) | About 106 ms: 115 ms minus 4.5 ms (leg B) minus 4.4 ms (leg C) |
 | Test 4: missed pokes at 4 taps/s and 8 taps/s | |
 | Test 5: control round trip median | |
 
@@ -137,7 +137,8 @@ The times fall into two groups: most taps at 2 to 4 ms, and a second group at 12
 saving on the headset or the router. Run 2d (ping rate 50) tests that.
 
 **Test 3 (2026-12-20):** knock to sound is about 115 ms (median of 16 taps, range 105
-to 121 ms), so hand tracking and press detection (leg A) take about 100 ms. The
+to 121 ms), so hand tracking and press detection (leg A) take about 106 ms
+(115 - 4.5 ms network - 4.4 ms Live). The
 network path is not the problem; leg A is, and it is far above the 20 to 40 ms
 expected. Two causes to separate in Phase 1:
 
