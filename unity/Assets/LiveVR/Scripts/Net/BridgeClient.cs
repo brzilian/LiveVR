@@ -102,8 +102,9 @@ namespace LiveVR.Net
                 if (now >= _nextDiscover)
                 {
                     _nextDiscover = now + 1f;
-                    _udp.Send(BridgeProtocol.PackHeaderOnly(BridgeProtocol.Discover),
-                        new IPEndPoint(IPAddress.Broadcast, discoveryPort));
+                    var packet = BridgeProtocol.PackHeaderOnly(BridgeProtocol.Discover);
+                    foreach (var target in DiscoveryTargets())
+                        _udp.Send(packet, new IPEndPoint(target, discoveryPort));
                 }
                 return;
             }
@@ -123,6 +124,44 @@ namespace LiveVR.Net
                 // After a long silence, search again in case the Mac's address changed.
                 if (State == LinkState.Lost && string.IsNullOrWhiteSpace(manualHost)) Bridge = null;
             }
+        }
+
+        List<IPAddress> _targets;
+
+        /// <summary>
+        /// Where discovery packets go. macOS refuses 255.255.255.255 ("No route to host"),
+        /// so each IPv4 interface's subnet broadcast is tried too, and in the Editor also
+        /// this machine, since the bridge usually runs on the same Mac.
+        /// </summary>
+        List<IPAddress> DiscoveryTargets()
+        {
+            if (_targets != null) return _targets;
+            _targets = new List<IPAddress>();
+            if (Application.isEditor) _targets.Add(IPAddress.Loopback);
+            try
+            {
+                foreach (var ni in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces())
+                {
+                    if (ni.OperationalStatus != System.Net.NetworkInformation.OperationalStatus.Up) continue;
+                    foreach (var ua in ni.GetIPProperties().UnicastAddresses)
+                    {
+                        if (ua.Address.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork ||
+                            IPAddress.IsLoopback(ua.Address) || ua.IPv4Mask == null) continue;
+                        var ip = ua.Address.GetAddressBytes();
+                        var mask = ua.IPv4Mask.GetAddressBytes();
+                        for (int i = 0; i < 4; i++) ip[i] = (byte)(ip[i] | ~mask[i]);
+                        var broadcast = new IPAddress(ip);
+                        if (!_targets.Contains(broadcast)) _targets.Add(broadcast);
+                    }
+                }
+            }
+            catch (System.Exception e)
+            {
+                // Some platforms can't list interfaces; the limited broadcast below still works there.
+                Debug.Log($"[LiveVR] Could not list network interfaces: {e.Message}");
+            }
+            _targets.Add(IPAddress.Broadcast);
+            return _targets;
         }
 
         void Handle(in UdpEndpoint.Datagram d, float now)

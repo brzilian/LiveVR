@@ -63,7 +63,9 @@ python3 tools/fake_headset.py --taps 50
 ```
 
 You should hear the kick 50 times, and the script prints the round trip (well under
-1 ms on the same Mac). Then:
+1 ms on the same Mac). If it says no bridge answered, add `--host 127.0.0.1` to skip
+discovery, and check that Terminal is allowed under System Settings > Privacy &
+Security > Local Network. Then:
 
 ```bash
 python3 tools/osc_probe.py --fire 0 0
@@ -138,4 +140,5 @@ Then follow [the latency plan](phase0-latency-plan.md).
 | Bridge connected but no sound | Live's IAC input doesn't have Track on, the drum track isn't armed or its MIDI From is wrong. `python -m livevr_bridge -v` shows whether notes arrive. |
 | "Live: no reply from the LiveVR script" | LiveVR not chosen as a control surface, another app holds UDP 9010 (e.g. AbletonOSC uses 11000, so that's fine), or Live was denied Local Network access. |
 | Stuck note | The bridge releases held notes after 1.5 s without packets, and when the app is paused. Report it if one stays stuck. |
+| `OSError: [Errno 65] No route to host` from `fake_headset.py` | Older copy of the script: macOS refuses the 255.255.255.255 broadcast. Update, or pass `--host 127.0.0.1`. |
 | Bridge exits with "No MIDI output port matching 'IAC'" | The IAC Driver isn't online (step 1). |
