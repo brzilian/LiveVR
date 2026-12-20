@@ -16,8 +16,18 @@ import sys
 import time
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "remote_script"))
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "bridge"))
+REPO = Path(__file__).resolve().parent.parent
+# The LiveVR script package lives in remote_script/ in the repo. If that folder was
+# moved (not copied) into Live's Remote Scripts folder, use the installed copy.
+for candidate in (REPO / "remote_script",
+                  Path.home() / "Music" / "Ableton" / "User Library" / "Remote Scripts"):
+    if (candidate / "LiveVR" / "osc.py").exists():
+        sys.path.insert(0, str(candidate))
+        break
+else:
+    raise SystemExit("Can't find the LiveVR script folder in remote_script/ or in Live's "
+                     "User Library/Remote Scripts. Re-download the repo or copy it back.")
+sys.path.insert(0, str(REPO / "bridge"))
 
 from LiveVR import osc  # noqa: E402
 from LiveVR.state import STATE_NAMES  # noqa: E402

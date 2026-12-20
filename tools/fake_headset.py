@@ -27,20 +27,53 @@ def now_us() -> int:
     return time.perf_counter_ns() // 1000
 
 
+def discovery_targets() -> list[str]:
+    """Where to send the discovery packet: this Mac first, then the local subnet.
+
+    macOS often refuses the limited broadcast 255.255.255.255 with "No route to
+    host" (Errno 65), so the /24 subnet broadcast of the outgoing interface is
+    tried too. Any target that fails is skipped.
+    """
+    targets = ["127.0.0.1"]
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("10.255.255.255", 1))  # sends nothing; picks the outgoing interface
+            ip = s.getsockname()[0]
+        if not ip.startswith("127."):
+            targets.append(ip.rsplit(".", 1)[0] + ".255")
+    except OSError:
+        pass
+    targets.append("255.255.255.255")
+    return targets
+
+
 def discover(sock: socket.socket, port: int, timeout_s: float = 5.0) -> tuple[str, p.Hello]:
     sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+    targets = discovery_targets()
     end = time.monotonic() + timeout_s
     while time.monotonic() < end:
-        sock.sendto(p.Discover().pack(), ("255.255.255.255", port))
+        for target in targets:
+            try:
+                sock.sendto(p.Discover().pack(), (target, port))
+            except OSError:
+                pass  # e.g. Errno 65 for 255.255.255.255 on macOS; the other targets may work
         sock.settimeout(0.5)
         try:
             data, addr = sock.recvfrom(512)
         except socket.timeout:
             continue
-        pkt = p.unpack(data)
+        except OSError:
+            continue
+        try:
+            pkt = p.unpack(data)
+        except p.ProtocolError:
+            continue
         if isinstance(pkt, p.Hello):
             return addr[0], pkt
-    raise SystemExit("No bridge answered. Is it running, and are both machines on the same network?")
+    raise SystemExit(
+        "No bridge answered. Is it running? If it is on another machine, pass its IP with --host.\n"
+        "On macOS, also check System Settings > Privacy & Security > Local Network for Terminal."
+    )
 
 
 def recv_until(sock: socket.socket, want_type: type, seq: int, timeout_s: float):

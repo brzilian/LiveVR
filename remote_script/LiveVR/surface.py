@@ -108,17 +108,23 @@ class LiveVRSurface(ControlSurface):
     def _push_changes(self):
         if self._headset is None:
             return
-        song = self.song()
+        song = self._live_song()
         for address, args in self._mirror.diff(song):
             self._send(address, args)
         beat = self._mirror.beat(song)
         if beat is not None:
             self._send("/livevr/beat", [beat])
 
+    def _live_song(self):
+        # In ableton.v2 (Live 11 and 12) `song` is a property; in the older _Framework
+        # base class it is a method. Accept both.
+        song = self.song
+        return song() if callable(song) else song
+
     # -- commands ----------------------------------------------------------
 
     def _handle(self, address, args, addr):
-        song = self.song()
+        song = self._live_song()
         if address == "/livevr/hello":
             reply_port = int(args[0]) if args else DEFAULT_REPLY_PORT
             if len(args) >= 3:

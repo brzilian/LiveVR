@@ -25,7 +25,7 @@ namespace UnityEngine {
   public static class Mathf { public static float Abs(float f)=>f; public static float Lerp(float a,float b,float t)=>a; public static float Max(float a,float b)=>a; public static int Clamp(int v,int a,int b)=>v; public static float Repeat(float t,float l)=>t; }
   public static class Time { public static float unscaledTime, timeSinceLevelLoad; public static int frameCount; }
   public static class Debug { public static void Log(object o){} }
-  public static class Application { public static bool runInBackground; }
+  public static class Application { public static bool runInBackground; public static bool isEditor; }
   public class Camera : Behaviour { public static Camera main; public Ray ScreenPointToRay(Vector3 p)=>default; }
   public struct Ray {}
   public struct RaycastHit { public Collider collider; }
