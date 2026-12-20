@@ -17,6 +17,11 @@ from .stats import summarize, verdict
 log = logging.getLogger("livevr.bridge")
 
 
+# bridge/logs, next to the package, so the log lands in the same place whatever
+# folder the bridge is started from.
+DEFAULT_LOG_DIR = Path(__file__).resolve().parent.parent / "logs"
+
+
 def now_us() -> int:
     return time.perf_counter_ns() // 1000
 
@@ -31,7 +36,7 @@ class BridgeConfig:
     # If no packet arrives from the headset for this long while notes are held,
     # release them all. The headset pings 5 times a second.
     dropout_s: float = 1.5
-    log_dir: Path | None = Path("logs")
+    log_dir: Path | None = DEFAULT_LOG_DIR
     summary_every: int = 20
 
 
@@ -52,6 +57,7 @@ class Bridge:
         self.headset: tuple[str, int] | None = None
         self._csv_file = None
         self._csv = None
+        self.csv_path: Path | None = None
         self._notes_seen = 0
 
         self.notes_sock = self._udp(config.notes_port)
@@ -70,7 +76,8 @@ class Bridge:
         if self.cfg.log_dir is None or self._csv is not None:
             return
         self.cfg.log_dir.mkdir(parents=True, exist_ok=True)
-        path = self.cfg.log_dir / time.strftime("latency-%Y%m%d-%H%M%S.csv")
+        path = (self.cfg.log_dir / time.strftime("latency-%Y%m%d-%H%M%S.csv")).resolve()
+        self.csv_path = path
         self._csv_file = open(path, "w", newline="")
         self._csv = csv.writer(self._csv_file)
         self._csv.writerow(CSV_HEADER)

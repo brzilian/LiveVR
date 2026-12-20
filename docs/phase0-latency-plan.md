@@ -50,7 +50,7 @@ Optional: run it from a second computer on Wi-Fi to see the network alone.
 2. In the headset, tap one pad steadily, about 4 times a second, for **200 taps**.
    Use different pads now and then.
 3. Stop the bridge with Ctrl+C. Run
-   `python3 tools/analyze_latency.py bridge/logs/latency-<time>.csv --live-ms <Overall Latency>`.
+   `python3 tools/analyze_latency.py --live-ms <Overall Latency>` (it picks the newest log; the bridge also prints the log's path when you stop it).
 4. Note the median, p95, max and the gate verdict, and the readout's `ping` and `clock +/-` values.
 
 Repeat Test 2 under these conditions, one CSV each:

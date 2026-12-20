@@ -10,7 +10,7 @@ from pathlib import Path
 from . import __version__
 from . import protocol as p
 from .midi_out import DryRunSink, MidiSink, RtMidiSink
-from .server import Bridge, BridgeConfig
+from .server import DEFAULT_LOG_DIR, Bridge, BridgeConfig
 
 
 def local_ips() -> list[str]:
@@ -39,7 +39,8 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--discovery-port", type=int, default=p.DEFAULT_DISCOVERY_PORT)
     ap.add_argument("--osc-port", type=int, default=p.DEFAULT_OSC_PORT,
                     help="port the Live Remote Script listens on; told to the headset")
-    ap.add_argument("--log-dir", type=Path, default=Path("logs"))
+    ap.add_argument("--log-dir", type=Path, default=DEFAULT_LOG_DIR,
+                    help="where latency CSVs go (default: bridge/logs, wherever you run from)")
     ap.add_argument("--no-log", action="store_true", help="do not write a CSV")
     ap.add_argument("-v", "--verbose", action="store_true", help="print every note")
     args = ap.parse_args(argv)
@@ -67,6 +68,9 @@ def main(argv: list[str] | None = None) -> None:
         pass
     finally:
         log.info(bridge.summary_line())
+        if bridge.csv_path:
+            log.info("Latency log: %s", bridge.csv_path)
+            log.info("Analyze it with: python3 tools/analyze_latency.py \"%s\"", bridge.csv_path)
         bridge.close()
 
 

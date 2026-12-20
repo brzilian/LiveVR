@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Summarize a bridge latency CSV (bridge/logs/latency-*.csv) against the Phase 0 gate.
 
+    python3 tools/analyze_latency.py                      # newest log in bridge/logs
     python3 tools/analyze_latency.py bridge/logs/latency-20261220-210000.csv [--live-ms 6.3]
 
 --live-ms adds Live's own MIDI-to-sound latency (the "Overall Latency" shown in
@@ -36,9 +37,18 @@ def histogram(values: list[float], width: int = 40, bin_ms: float = 2.0) -> str:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("csv", type=Path, nargs="+")
+    ap.add_argument("csv", type=Path, nargs="*", help="CSV file(s); default: the newest in bridge/logs")
     ap.add_argument("--live-ms", type=float, default=0.0, help="Live's overall output latency in ms")
     args = ap.parse_args()
+
+    if not args.csv:
+        log_dir = Path(__file__).resolve().parent.parent / "bridge" / "logs"
+        logs = sorted(log_dir.glob("latency-*.csv"))
+        if not logs:
+            raise SystemExit(f"No latency logs in {log_dir}. The bridge writes one per run, once the "
+                             "first note arrives; it prints the file's path when you stop it.")
+        args.csv = [logs[-1]]
+        print(f"Using {logs[-1]}")
 
     press, bridge = [], []
     for path in args.csv:
