@@ -83,33 +83,46 @@ measures the network leg alone, without the Quest.
 
 ## 5. Unity project
 
+Checked against Meta's docs for the SDK v20x releases (Dec 2026). Meta moves these
+menus between releases; if one is missing, search its name in Meta's Unity docs.
+
 1. In Unity Hub, install **Unity 6** (6000.x LTS) with **Android Build Support**
    (including OpenJDK and Android SDK & NDK).
 2. Create a project from the **Universal 3D** template.
 3. Install the **Meta XR All-in-One SDK** from the
    [Unity Asset Store](https://assetstore.unity.com/packages/package/265014)
-   (Add to My Assets, then Package Manager > My Assets > Install).
+   (Add to My Assets, then Package Manager > My Assets > Install). Then check
+   **Window > Package Management > Package Manager > In Project**: it should list
+   **Meta XR Core SDK** and **Meta XR Interaction SDK**. If the Console shows red
+   compile errors, fix those first: Unity hides the Meta tools while scripts don't compile.
 4. **File > Build Profiles**: switch the platform to **Android** (or Meta Quest).
-5. **Meta > Tools > Project Setup Tool**: click **Fix All** and **Apply All** until it is clean.
-6. **Edit > Project Settings > Player > Android > Other Settings**: set
+5. **Edit > Project Settings > XR Plug-in Management**: install it if asked, then on
+   the **Android** tab tick **OpenXR**. The Project Setup Tool in the next step
+   turns on the Meta features it needs.
+6. Open the Meta tools window with **Window > Meta > Meta XR SDK**. (Recent SDKs
+   moved these tools out of the top **Meta** menu, which now only has items such as
+   Voice SDK and Audio. On Unity 6.3 or later you can pin the window to the toolbar:
+   right-click the toolbar > **Meta XR SDK > SDK menu**.) In that window open
+   **Project Setup Tool**, then click **Fix All** and **Apply All** until it is clean.
+7. **Edit > Project Settings > Player > Android > Other Settings**: set
    **Internet Access** to **Require**. The app uses raw UDP sockets, and without
    this the Quest silently blocks them.
-7. Copy `unity/Assets/LiveVR` into your project's `Assets/` folder. (Or symlink it
+8. Copy `unity/Assets/LiveVR` into your project's `Assets/` folder. (Or symlink it
    with `ln -s "$PWD/unity/Assets/LiveVR" /path/to/Project/Assets/LiveVR` to keep editing
    the repo copy; Unity follows folder symlinks on macOS.)
-8. In a new scene, add from **Meta > Tools > Building Blocks**:
-   - **Camera Rig**
-   - **Passthrough**
-   - An Interaction SDK hand rig: either the **Poke Interaction** building block,
-     or right-click in the Hierarchy > **Interaction SDK > Add OVR Interaction Rig**.
-     The spike only needs the rig's hands (the `Hand` components); it does its own
-     poke detection.
-   On the camera rig's **OVR Manager**, check that **Hand Tracking Support** is
-   **Hands Only** or **Controllers and Hands**, and that Passthrough is enabled.
-9. Create an empty GameObject named **LiveVR** and add the **SpikeRig** component.
-   Leave **Mac Address** empty to find the bridge automatically, or type the Mac's
-   IP if your router blocks broadcasts.
-10. If `IsdkHandFingertips.cs` fails to compile after an SDK update, that is the
+9. In a new scene:
+   - In the **Meta XR SDK** window, open **Building Blocks** and add **Camera Rig**
+     and **Passthrough**.
+   - Add the hands: **GameObject > Interaction SDK > Add OVR Comprehensive
+     Interaction Rig** (also on the Hierarchy right-click menu). In the wizard
+     click **Fix All** if it asks for anything, then **Create**. The spike only
+     needs the rig's hands (its `Hand` components); it does its own poke detection.
+   - On the camera rig's **OVR Manager**, check that **Hand Tracking Support** is
+     **Hands Only** or **Controllers and Hands**, and that Passthrough is enabled.
+10. Create an empty GameObject named **LiveVR** and add the **SpikeRig** component.
+    Leave **Mac Address** empty to find the bridge automatically, or type the Mac's
+    IP if your router blocks broadcasts.
+11. If `IsdkHandFingertips.cs` fails to compile after an SDK update, that is the
     only file that touches the Meta SDK. Delete it and drop a `TransformFingertips`
     component pointing at your hand's index-tip bones instead.
 
