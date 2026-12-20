@@ -146,7 +146,7 @@ expected. Two causes to separate in Phase 1:
    desk, and a press needs the tracked fingertip to go 6 mm past it, into the desk.
    A real finger stops at the desk, so the press only fires once tracking catches up
    or overshoots. Firing at contact (press depth 0) or from fingertip speed should cut
-   this. Retest Test 3 with `PokeTarget.pressDepth` at 0.
+   this. Retest Test 3 with **SpikeRig > Press Depth Mm** set to 0 (set it in the Editor, save the scene, rebuild).
 2. **Hand tracking lag itself.** Try the Quest's high-frequency hand tracking and a
    90 or 120 Hz display rate, then retest.
 

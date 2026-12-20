@@ -26,6 +26,9 @@ namespace LiveVR
         [Range(1, 127)] public int padVelocity = 100;
         [Tooltip("Spec, Perform workspace: 40 mm pads with 12 mm gaps.")]
         public float padSize = 0.04f, padGap = 0.012f;
+        [Tooltip("How far past the pad surface a fingertip must go to play, in millimeters. " +
+                 "Use 0 for the desk test, where the desk stops the finger at the surface.")]
+        [Range(0f, 15f)] public float pressDepthMm = 6f;
 
         [Header("Look")]
         [Tooltip("URP material for the pads and tiles. Filled in automatically in the Editor; save the scene after.")]
@@ -102,6 +105,10 @@ namespace LiveVR
                 var target = go.AddComponent<PokeTarget>();
                 target.size = new Vector2(padSize, padSize);
                 target.baseColor = PadColors[i % PadColors.Length];
+                target.pressDepth = pressDepthMm / 1000f;
+                // Release 3 mm above the press point, so tracking jitter can't retrigger.
+                // At press depth 0 that is 3 mm above the surface (a negative depth).
+                target.releaseDepth = target.pressDepth - 0.003f;
                 var pad = go.AddComponent<NotePad>();
                 pad.bridge = _bridge;
                 pad.note = padNotes[i];
