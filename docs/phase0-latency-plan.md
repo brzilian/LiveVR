@@ -114,6 +114,7 @@ Fill in one row per run. Wi-Fi band and router model help when comparing later.
 | Run | Date | Network (band, router, Mac link) | Taps | Leg B median | Leg B p95 | Leg B max | Ping median | Gate |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 bench | | loopback | 100 | | | | | |
+| 2 (first run) | 2026-12-20 | Quest on home Wi-Fi; band and Mac link not recorded | 387 | 4.5 ms | 17.9 ms | 33.3 ms | | **PASS** |
 | 2a | | | 200 | | | | | |
 | 2b | | | 200 | | | | | |
 | 2c | | | 200 | | | | | |
@@ -127,4 +128,11 @@ Fill in one row per run. Wi-Fi band and router model help when comparing later.
 | Test 4: missed pokes at 4 taps/s and 8 taps/s | |
 | Test 5: control round trip median | |
 
-**Verdict:** _pass / fail, and the next step._
+**Verdict (first run, 2026-12-20):** the Phase 0 gate passes. Press to MIDI over 387
+taps from the Quest: median 4.5 ms (gate: under 20), p95 17.9 ms (NFR-1: under 35),
+p99 22.5 ms, max 33.3 ms. The bridge itself takes 0.05 ms median.
+
+The times fall into two groups: most taps at 2 to 4 ms, and a second group at 12 to
+16 ms (about a third of taps). That pattern often comes from the Wi-Fi radio's power
+saving on the headset or the router. Run 2d (ping rate 50) tests that. The full
+tap-to-sound time (Test 3) and missed pokes (Test 4) are still to measure.
