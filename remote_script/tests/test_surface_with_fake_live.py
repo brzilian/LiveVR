@@ -20,7 +20,9 @@ class FakeControlSurface:
     def show_message(self, msg):
         self.messages.append(msg)
 
+    @property
     def song(self):
+        # A property, as in Live 12's ableton.v2 ControlSurface.
         return self._song
 
     def disconnect(self):
