@@ -115,8 +115,12 @@ menus between releases; if one is missing, search its name in Meta's Unity docs.
    with `ln -s "$PWD/unity/Assets/LiveVR" /path/to/Project/Assets/LiveVR` to keep editing
    the repo copy; Unity follows folder symlinks on macOS.)
 9. In a new scene:
+   - Delete the template's own **Main Camera**. The camera rig brings its own, and
+     the spike uses whichever camera is tagged MainCamera to place the panel.
    - In the **Meta XR SDK** window, open **Building Blocks** and add **Camera Rig**
-     and **Passthrough**.
+     and **Passthrough**. Don't add a player controller (`OVRPlayerController`):
+     it has physics and, with no floor in the scene, falls forever when you press
+     Play. The spike only needs the camera rig.
    - Add the hands: **GameObject > Interaction SDK > Add OVR Comprehensive
      Interaction Rig** (also on the Hierarchy right-click menu). In the wizard
      click **Fix All** if it asks for anything, then **Create**. The spike only
@@ -161,4 +165,5 @@ Then follow [the latency plan](phase0-latency-plan.md).
 | Stuck note | The bridge releases held notes after 1.5 s without packets, and when the app is paused. Report it if one stays stuck. |
 | `OSError: [Errno 65] No route to host` from `fake_headset.py` | Older copy of the script: macOS refuses the 255.255.255.255 broadcast. Update, or pass `--host 127.0.0.1`. |
 | Build fails: "OpenXR Build Failed" or "requires the Hand Tracking Subsystem feature" | Section 5, step 5: enable Meta Quest Support and Hand Tracking Subsystem under the Android OpenXR features, then Project Validation > Fix All. |
+| The player or camera falls forever on Play | An `OVRPlayerController` is in the scene. Delete it and keep only the Camera Rig with the interaction rig under it. |
 | Bridge exits with "No MIDI output port matching 'IAC'" | The IAC Driver isn't online (step 1). |
