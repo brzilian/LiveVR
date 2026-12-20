@@ -97,8 +97,12 @@ menus between releases; if one is missing, search its name in Meta's Unity docs.
    compile errors, fix those first: Unity hides the Meta tools while scripts don't compile.
 4. **File > Build Profiles**: switch the platform to **Android** (or Meta Quest).
 5. **Edit > Project Settings > XR Plug-in Management**: install it if asked, then on
-   the **Android** tab tick **OpenXR**. The Project Setup Tool in the next step
-   turns on the Meta features it needs.
+   the **Android** tab tick **OpenXR**. Then open **XR Plug-in Management > OpenXR**,
+   stay on the Android tab, and under **OpenXR Feature Groups / Features** tick
+   **Meta Quest Support** and **Hand Tracking Subsystem**. Without the second one
+   the build fails with "Meta XR Hand Tracking Data Source requires the Hand Tracking
+   Subsystem feature to be enabled". Finally open **XR Plug-in Management > Project
+   Validation** and click **Fix All** until the Android list is clean.
 6. Open the Meta tools window with **Window > Meta > Meta XR SDK**. (Recent SDKs
    moved these tools out of the top **Meta** menu, which now only has items such as
    Voice SDK and Audio. On Unity 6.3 or later you can pin the window to the toolbar:
@@ -111,8 +115,12 @@ menus between releases; if one is missing, search its name in Meta's Unity docs.
    with `ln -s "$PWD/unity/Assets/LiveVR" /path/to/Project/Assets/LiveVR` to keep editing
    the repo copy; Unity follows folder symlinks on macOS.)
 9. In a new scene:
+   - Delete the template's own **Main Camera**. The camera rig brings its own, and
+     the spike uses whichever camera is tagged MainCamera to place the panel.
    - In the **Meta XR SDK** window, open **Building Blocks** and add **Camera Rig**
-     and **Passthrough**.
+     and **Passthrough**. Don't add a player controller (`OVRPlayerController`):
+     it has physics and, with no floor in the scene, falls forever when you press
+     Play. The spike only needs the camera rig.
    - Add the hands: **GameObject > Interaction SDK > Add OVR Comprehensive
      Interaction Rig** (also on the Hierarchy right-click menu). In the wizard
      click **Fix All** if it asks for anything, then **Create**. The spike only
@@ -156,4 +164,6 @@ Then follow [the latency plan](phase0-latency-plan.md).
 | "Live: no reply from the LiveVR script" | LiveVR not chosen as a control surface, another app holds UDP 9010 (e.g. AbletonOSC uses 11000, so that's fine), or Live was denied Local Network access. |
 | Stuck note | The bridge releases held notes after 1.5 s without packets, and when the app is paused. Report it if one stays stuck. |
 | `OSError: [Errno 65] No route to host` from `fake_headset.py` | Older copy of the script: macOS refuses the 255.255.255.255 broadcast. Update, or pass `--host 127.0.0.1`. |
+| Build fails: "OpenXR Build Failed" or "requires the Hand Tracking Subsystem feature" | Section 5, step 5: enable Meta Quest Support and Hand Tracking Subsystem under the Android OpenXR features, then Project Validation > Fix All. |
+| The player or camera falls forever on Play | An `OVRPlayerController` is in the scene. Delete it and keep only the Camera Rig with the interaction rig under it. |
 | Bridge exits with "No MIDI output port matching 'IAC'" | The IAC Driver isn't online (step 1). |
