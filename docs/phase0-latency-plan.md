@@ -123,8 +123,8 @@ Fill in one row per run. Wi-Fi band and router model help when comparing later.
 | Measure | Value |
 | --- | --- |
 | Live buffer size and Overall Latency (leg C) | |
-| Test 3: knock-to-sound gap, median of 20 (A + B + C) | |
-| Estimated hand tracking and detection lag (leg A) | |
+| Test 3: knock-to-sound gap (A + B + C) | Take 1 (2026-12-20): median 115 ms, range 105 to 121 ms, 16 taps. Take 2: not usable, Live's sound was too quiet under the knock's decay to pair reliably |
+| Estimated hand tracking and detection lag (leg A) | About 100 ms: 115 ms minus 4.5 ms (leg B) minus Live's output latency (not yet recorded, typically 5 to 10 ms) |
 | Test 4: missed pokes at 4 taps/s and 8 taps/s | |
 | Test 5: control round trip median | |
 
@@ -134,5 +134,19 @@ p99 22.5 ms, max 33.3 ms. The bridge itself takes 0.05 ms median.
 
 The times fall into two groups: most taps at 2 to 4 ms, and a second group at 12 to
 16 ms (about a third of taps). That pattern often comes from the Wi-Fi radio's power
-saving on the headset or the router. Run 2d (ping rate 50) tests that. The full
-tap-to-sound time (Test 3) and missed pokes (Test 4) are still to measure.
+saving on the headset or the router. Run 2d (ping rate 50) tests that.
+
+**Test 3 (2026-12-20):** knock to sound is about 115 ms (median of 16 taps, range 105
+to 121 ms), so hand tracking and press detection (leg A) take about 100 ms. The
+network path is not the problem; leg A is, and it is far above the 20 to 40 ms
+expected. Two causes to separate in Phase 1:
+
+1. **The spike's press threshold (likely).** In desk mode the pad's surface sits at the
+   desk, and a press needs the tracked fingertip to go 6 mm past it, into the desk.
+   A real finger stops at the desk, so the press only fires once tracking catches up
+   or overshoots. Firing at contact (press depth 0) or from fingertip speed should cut
+   this. Retest Test 3 with `PokeTarget.pressDepth` at 0.
+2. **Hand tracking lag itself.** Try the Quest's high-frequency hand tracking and a
+   90 or 120 Hz display rate, then retest.
+
+Missed pokes (Test 4) are still to measure.
