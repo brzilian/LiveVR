@@ -22,7 +22,7 @@ namespace UnityEngine {
     public static Color operator*(Color c,float f)=>c; public static Color Lerp(Color a,Color b,float t)=>a; public static implicit operator Color(Color32 c)=>default; }
   public struct Color32 { public Color32(byte r,byte g,byte b,byte a){} }
   public struct Pose { public Vector3 position; public Quaternion rotation; }
-  public static class Mathf { public static float Abs(float f)=>f; public static float Lerp(float a,float b,float t)=>a; public static float Max(float a,float b)=>a; public static int Clamp(int v,int a,int b)=>v; public static float Repeat(float t,float l)=>t; }
+  public static class Mathf { public static float Abs(float f)=>f; public static float Lerp(float a,float b,float t)=>a; public static float Max(float a,float b)=>a; public static float Min(float a,float b)=>a; public static int Clamp(int v,int a,int b)=>v; public static float Repeat(float t,float l)=>t; }
   public static class Time { public static float unscaledTime, timeSinceLevelLoad; public static int frameCount; }
   public static class Debug { public static void Log(object o){} public static void LogWarning(object o){} }
   public static class Application { public static bool runInBackground; public static bool isEditor; }

@@ -23,7 +23,7 @@ namespace LiveVR.Interaction
         public float thickness = 0.012f;
         [Tooltip("How far past the surface the fingertip must go to press, meters.")]
         public float pressDepth = 0.006f;
-        [Tooltip("The press releases when the fingertip rises above this depth, meters.")]
+        [Tooltip("The press releases when the fingertip rises above this depth, meters. Negative means above the surface.")]
         public float releaseDepth = 0.003f;
         [Tooltip("A fingertip this far above the surface arms the target and shows hover, meters.")]
         public float hoverDistance = 0.05f;
