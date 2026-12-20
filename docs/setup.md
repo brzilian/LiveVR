@@ -38,7 +38,9 @@ latency summary. Each run logs every note to `bridge/logs/latency-*.csv`.
 
 1. Copy the folder `remote_script/LiveVR` into
    `~/Music/Ableton/User Library/Remote Scripts/` (create the folder if needed), so
-   you have `.../Remote Scripts/LiveVR/__init__.py`.
+   you have `.../Remote Scripts/LiveVR/__init__.py`. Copy, don't move: the test tools
+   use the repo copy too. From the repo folder:
+   `mkdir -p ~/Music/Ableton/User\ Library/Remote\ Scripts && cp -R remote_script/LiveVR ~/Music/Ableton/User\ Library/Remote\ Scripts/`
 2. Restart Live. Open **Settings > Link, Tempo & MIDI**:
    - In an empty Control Surface slot pick **LiveVR**, with Input and Output **None**.
      The status bar should say *LiveVR: listening for the headset on UDP 9010*.
