@@ -130,7 +130,11 @@ menus between releases; if one is missing, search its name in Meta's Unity docs.
 10. Create an empty GameObject named **LiveVR** and add the **SpikeRig** component.
     Leave **Mac Address** empty to find the bridge automatically, or type the Mac's
     IP if your router blocks broadcasts.
-11. If `IsdkHandFingertips.cs` fails to compile after an SDK update, that is the
+    Check that **Tile Material** shows **Lit** (it fills in by itself), then save the
+    scene. Without it the pads render pink, and in one eye only, on the Quest.
+11. **Window > TextMeshPro > Import TMP Essential Resources** (once per project). The
+    readout uses TextMeshPro because the old TextMesh shows in one eye only on the Quest.
+12. If `IsdkHandFingertips.cs` fails to compile after an SDK update, that is the
     only file that touches the Meta SDK. Delete it and drop a `TransformFingertips`
     component pointing at your hand's index-tip bones instead.
 
@@ -166,4 +170,6 @@ Then follow [the latency plan](phase0-latency-plan.md).
 | `OSError: [Errno 65] No route to host` from `fake_headset.py` | Older copy of the script: macOS refuses the 255.255.255.255 broadcast. Update, or pass `--host 127.0.0.1`. |
 | Build fails: "OpenXR Build Failed" or "requires the Hand Tracking Subsystem feature" | Section 5, step 5: enable Meta Quest Support and Hand Tracking Subsystem under the Android OpenXR features, then Project Validation > Fix All. |
 | The player or camera falls forever on Play | An `OVRPlayerController` is in the scene. Delete it and keep only the Camera Rig with the interaction rig under it. |
+| Pads pink on the Quest, or a different grid in each eye | SpikeRig's Tile Material is empty, or the scene wasn't saved after it filled in. Set it to URP **Lit**, save, rebuild. |
+| Pads don't react to your finger | Read the `Hands:` line on the readout. "not found" means there's no Interaction SDK rig in the scene; "not tracked" means hand tracking is off in the headset or in OVR Manager. |
 | Bridge exits with "No MIDI output port matching 'IAC'" | The IAC Driver isn't online (step 1). |

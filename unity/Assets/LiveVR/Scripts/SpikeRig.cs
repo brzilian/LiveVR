@@ -27,6 +27,10 @@ namespace LiveVR
         [Tooltip("Spec, Perform workspace: 40 mm pads with 12 mm gaps.")]
         public float padSize = 0.04f, padGap = 0.012f;
 
+        [Header("Look")]
+        [Tooltip("URP material for the pads and tiles. Filled in automatically in the Editor; save the scene after.")]
+        public Material tileMaterial;
+
         [Header("Placement")]
         public float distance = 0.42f, belowEyes = 0.28f, tiltDegrees = 35f;
         public float pinchHoldSeconds = 0.8f;
@@ -44,9 +48,31 @@ namespace LiveVR
         float _pinchStart = -1f;
         bool _placed;
 
+#if UNITY_EDITOR
+        // Runs in the Editor when the component is added or the scene loads. Assigning the
+        // material here saves it into the scene, so the build includes it.
+        void OnValidate()
+        {
+            if (tileMaterial != null) return;
+            tileMaterial = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>(
+                "Packages/com.unity.render-pipelines.universal/Runtime/Materials/Lit.mat");
+            if (tileMaterial == null)
+                Debug.LogWarning("[LiveVR] Assign a URP Lit material to SpikeRig > Tile Material.");
+            else
+                UnityEditor.EditorUtility.SetDirty(this); // so saving the scene keeps it
+        }
+#endif
+
         void Awake()
         {
             Application.runInBackground = true;
+            if (tileMaterial == null)
+            {
+                var shader = Shader.Find("Universal Render Pipeline/Lit");
+                if (shader != null) tileMaterial = new Material(shader);
+                Debug.LogWarning("[LiveVR] SpikeRig has no Tile Material; pads may render pink on the Quest.");
+            }
+            PokeTarget.SharedMaterial = tileMaterial;
 
             _bridge = gameObject.AddComponent<BridgeClient>();
             _bridge.manualHost = macAddress;
@@ -119,6 +145,7 @@ namespace LiveVR
             var hud = go.AddComponent<LatencyHud>();
             hud.bridge = _bridge;
             hud.live = _live;
+            hud.hands = _hands;
         }
 
         void Update()

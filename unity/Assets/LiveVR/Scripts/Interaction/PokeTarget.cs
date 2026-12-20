@@ -36,6 +36,13 @@ namespace LiveVR.Interaction
         [Tooltip("0..1 extra brightness for state shown by Live (e.g. a playing clip).")]
         public float lit;
 
+        /// <summary>
+        /// Material for every tile. Must be a URP material saved in the scene (SpikeRig sets it),
+        /// because GameObject.CreatePrimitive gives built-in materials that render pink, and in
+        /// one eye only, in a URP build on the Quest.
+        /// </summary>
+        public static Material SharedMaterial;
+
         public event Action Pressed;
         public event Action Released;
 
@@ -63,6 +70,7 @@ namespace LiveVR.Interaction
             _visual.localScale = new Vector3(size.x, thickness, size.y);
             _visual.localPosition = new Vector3(0, -thickness / 2f, 0);
             _renderer = cube.GetComponent<Renderer>();
+            if (SharedMaterial != null) _renderer.sharedMaterial = SharedMaterial;
             _props = new MaterialPropertyBlock();
             // The cube's collider is used by the Editor mouse pointer only.
         }
