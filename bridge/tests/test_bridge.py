@@ -106,6 +106,11 @@ def test_end_to_end_note_ping_discovery_and_dropout(running_bridge):
     ack = p.unpack(c.recvfrom(512)[0])
     assert isinstance(ack, p.NoteAck) and ack.seq == 10
     assert sink.sent[-1] == [0x90, 36, 100]
+    # The bridge sends the ack before it records the latency (fast path first), and it
+    # runs on another thread here, so give it a moment to finish recording.
+    deadline = time.monotonic() + 1.0
+    while not bridge.latencies_ms and time.monotonic() < deadline:
+        time.sleep(0.005)
     assert 0 <= bridge.latencies_ms[-1] < 50
     assert (0, 36) in bridge.held
 
