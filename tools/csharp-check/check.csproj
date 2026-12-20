@@ -1,0 +1,19 @@
+<!--
+  Compile check for the Unity scripts without Unity: builds them against tiny stand-ins
+  for the UnityEngine and Meta Interaction SDK types they use (UnityStubs.cs).
+  It catches syntax and type errors only; it does not prove the scripts work in Unity.
+  Run: dotnet build tools/csharp-check/check.csproj
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <DefineConstants>ENABLE_LEGACY_INPUT_MANAGER</DefineConstants>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <NoWarn>CS0067;CS0649;CS0169;CS0414</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="UnityStubs.cs" />
+    <Compile Include="../../unity/Assets/LiveVR/Scripts/**/*.cs" />
+  </ItemGroup>
+</Project>

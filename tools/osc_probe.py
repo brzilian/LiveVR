@@ -1,0 +1,78 @@
+#!/usr/bin/env python3
+"""Talk to the LiveVR Remote Script without the headset.
+
+Registers as the headset, prints every state message Live sends, and measures
+the control round trip with pings (bounded by Live's ~100 ms display tick).
+
+    python3 tools/osc_probe.py                     # Live on this Mac
+    python3 tools/osc_probe.py --host 192.168.1.20 --fire 0 0
+"""
+
+from __future__ import annotations
+
+import argparse
+import socket
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "remote_script"))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "bridge"))
+
+from LiveVR import osc  # noqa: E402
+from LiveVR.state import STATE_NAMES  # noqa: E402
+from livevr_bridge.stats import summarize  # noqa: E402
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--host", default="127.0.0.1")
+    ap.add_argument("--port", type=int, default=9010)
+    ap.add_argument("--reply-port", type=int, default=9011)
+    ap.add_argument("--fire", nargs=2, type=int, metavar=("COL", "ROW"), help="launch this clip after connecting")
+    ap.add_argument("--seconds", type=float, default=10.0, help="how long to listen")
+    args = ap.parse_args()
+
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    sock.bind(("0.0.0.0", args.reply_port))
+    sock.settimeout(0.05)
+    dest = (args.host, args.port)
+    sock.sendto(osc.encode("/livevr/hello", args.reply_port, 4, 4), dest)
+    if args.fire:
+        sock.sendto(osc.encode("/livevr/clip/fire", *args.fire), dest)
+
+    sent: dict[int, float] = {}
+    rtts: list[float] = []
+    seq = 0
+    end = time.monotonic() + args.seconds
+    next_ping = time.monotonic()
+    got_any = False
+    while time.monotonic() < end:
+        if time.monotonic() >= next_ping:
+            seq += 1
+            sent[seq] = time.perf_counter()
+            sock.sendto(osc.encode("/livevr/ping", seq), dest)
+            next_ping += 0.25
+        try:
+            data, _ = sock.recvfrom(2048)
+        except socket.timeout:
+            continue
+        got_any = True
+        address, a = osc.decode(data)
+        if address == "/livevr/pong":
+            if a[0] in sent:
+                rtts.append((time.perf_counter() - sent.pop(a[0])) * 1000)
+        elif address == "/livevr/clip":
+            print(f"clip  col {a[0]} row {a[1]}: {STATE_NAMES[a[2]]:9s} {a[3]!r} color #{a[4] & 0xFFFFFF:06X}" if a[4] >= 0
+                  else f"clip  col {a[0]} row {a[1]}: {STATE_NAMES[a[2]]}")
+        else:
+            print(address, a)
+    if not got_any:
+        raise SystemExit("Nothing came back. Is LiveVR selected as a Control Surface in Live, and is UDP 9010 free?")
+    s = summarize(rtts)
+    print(f"\nControl round trip over {s['n']} pings: median {s['median']:.0f} ms, p95 {s['p95']:.0f} ms "
+          f"(expect up to ~100 ms: Live's display tick)")
+
+
+if __name__ == "__main__":
+    main()

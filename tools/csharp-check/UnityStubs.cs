@@ -1,0 +1,55 @@
+// Minimal stand-ins for the UnityEngine and Oculus.Interaction types the LiveVR scripts use.
+// Signatures only; nothing here runs.
+#pragma warning disable
+using System;
+namespace UnityEngine {
+  public class Object { public string name; public static T[] FindObjectsByType<T>(FindObjectsSortMode m) where T:Object => null; }
+  public enum FindObjectsSortMode { None }
+  public class Component : Object { public GameObject gameObject; public Transform transform; public T GetComponent<T>() => default; public T GetComponentInParent<T>() => default; }
+  public class Behaviour : Component { public bool enabled; public bool isActiveAndEnabled; }
+  public class MonoBehaviour : Behaviour { }
+  public class GameObject : Object { public GameObject(string n){} public Transform transform; public T AddComponent<T>() where T:Component => default; public T GetComponent<T>() => default; public bool activeInHierarchy; public static GameObject CreatePrimitive(PrimitiveType t)=>null; }
+  public enum PrimitiveType { Cube }
+  public class Transform : Component { public Vector3 position, localPosition, localScale; public Quaternion rotation, localRotation; public Vector3 forward;
+    public void SetParent(Transform p, bool w){} public Vector3 InverseTransformPoint(Vector3 p)=>p; public void SetPositionAndRotation(Vector3 p, Quaternion q){} }
+  public struct Vector2 { public float x,y; public Vector2(float x,float y){this.x=x;this.y=y;} public static Vector2 zero; public static implicit operator Vector3(Vector2 v)=>new Vector3(v.x,v.y,0); }
+  public struct Vector3 { public float x,y,z; public Vector3(float x,float y,float z){this.x=x;this.y=y;this.z=z;} public static Vector3 up, forward, zero;
+    public float sqrMagnitude=>0; public Vector3 normalized=>this; public void Normalize(){}
+    public static Vector3 operator+(Vector3 a,Vector3 b)=>a; public static Vector3 operator-(Vector3 a,Vector3 b)=>a; public static Vector3 operator*(Vector3 a,float b)=>a; public static Vector3 operator*(float b,Vector3 a)=>a;
+    public static Vector3 ProjectOnPlane(Vector3 a, Vector3 n)=>a; }
+  public struct Quaternion { public static Quaternion Euler(float x,float y,float z)=>default; public static Quaternion LookRotation(Vector3 f, Vector3 u)=>default; public static Quaternion operator*(Quaternion a,Quaternion b)=>a; }
+  public struct Color { public float r,g,b,a; public Color(float r,float g,float b){this.r=r;this.g=g;this.b=b;a=1;} public static Color white;
+    public static Color operator*(Color c,float f)=>c; public static Color Lerp(Color a,Color b,float t)=>a; public static implicit operator Color(Color32 c)=>default; }
+  public struct Color32 { public Color32(byte r,byte g,byte b,byte a){} }
+  public struct Pose { public Vector3 position; public Quaternion rotation; }
+  public static class Mathf { public static float Abs(float f)=>f; public static float Lerp(float a,float b,float t)=>a; public static float Max(float a,float b)=>a; public static int Clamp(int v,int a,int b)=>v; public static float Repeat(float t,float l)=>t; }
+  public static class Time { public static float unscaledTime, timeSinceLevelLoad; public static int frameCount; }
+  public static class Debug { public static void Log(object o){} }
+  public static class Application { public static bool runInBackground; }
+  public class Camera : Behaviour { public static Camera main; public Ray ScreenPointToRay(Vector3 p)=>default; }
+  public struct Ray {}
+  public struct RaycastHit { public Collider collider; }
+  public class Collider : Component {}
+  public static class Physics { public static bool Raycast(Ray r, out RaycastHit h, float d){h=default;return false;} }
+  public class Renderer : Component { public Material sharedMaterial; public void GetPropertyBlock(MaterialPropertyBlock b){} public void SetPropertyBlock(MaterialPropertyBlock b){} }
+  public class MeshRenderer : Renderer {}
+  public class Material : Object {}
+  public class MaterialPropertyBlock { public void SetColor(string n, Color c){} }
+  public class Font : Object { public Material material; }
+  public static class Resources { public static T GetBuiltinResource<T>(string p)=>default; }
+  public enum TextAnchor { LowerLeft }
+  public class TextMesh : Component { public Font font; public int fontSize; public float characterSize; public TextAnchor anchor; public Color color; public string text; }
+  public enum KeyCode { Alpha1 }
+  public static class Input { public static bool GetMouseButtonDown(int b)=>false; public static bool GetMouseButtonUp(int b)=>false; public static Vector3 mousePosition; public static bool GetKeyDown(KeyCode k)=>false; public static bool GetKeyUp(KeyCode k)=>false; }
+  public class TooltipAttribute : Attribute { public TooltipAttribute(string s){} }
+  public class HeaderAttribute : Attribute { public HeaderAttribute(string s){} }
+  public class RangeAttribute : Attribute { public RangeAttribute(float a,float b){} }
+  public class RequireComponent : Attribute { public RequireComponent(Type t){} }
+  public class DefaultExecutionOrder : Attribute { public DefaultExecutionOrder(int o){} }
+}
+namespace Oculus.Interaction.Input {
+  public enum Handedness { Left, Right }
+  public enum HandJointId { HandIndexTip }
+  public interface IHand { Handedness Handedness {get;} bool IsTrackedDataValid {get;} bool GetJointPose(HandJointId id, out UnityEngine.Pose pose); bool GetIndexFingerIsPinching(); }
+  public class Hand : UnityEngine.MonoBehaviour, IHand { public Handedness Handedness=>0; public bool IsTrackedDataValid=>false; public bool GetJointPose(HandJointId id, out UnityEngine.Pose p){p=default;return false;} public bool GetIndexFingerIsPinching()=>false; }
+}
