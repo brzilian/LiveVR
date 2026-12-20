@@ -21,6 +21,13 @@ namespace LiveVR.Input
 
         public bool HasHands => _left != null || _right != null;
 
+        /// <summary>One line for the readout: were the hands found, and are they tracked now.</summary>
+        public string Status =>
+            $"Hands: left {State(_left)}, right {State(_right)}, fingertips {Fingertips.Current.Count}";
+
+        static string State(IHand hand) =>
+            hand == null ? "not found" : hand.IsTrackedDataValid ? "tracked" : "found, not tracked";
+
         void Awake()
         {
             _left = leftHand as IHand;

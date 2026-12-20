@@ -1,5 +1,7 @@
 using System.Text;
+using LiveVR.Input;
 using LiveVR.Net;
+using TMPro;
 using UnityEngine;
 
 namespace LiveVR.UI
@@ -9,20 +11,22 @@ namespace LiveVR.UI
     {
         public BridgeClient bridge;
         public LiveClient live;
+        public IsdkHandFingertips hands;
 
-        TextMesh _text;
+        TextMeshPro _text;
         float _next;
         readonly StringBuilder _sb = new StringBuilder(512);
 
         void Start()
         {
-            _text = gameObject.AddComponent<TextMesh>();
-            _text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            GetComponent<MeshRenderer>().sharedMaterial = _text.font.material;
-            _text.fontSize = 64;
-            _text.characterSize = 0.0011f; // ~5 mm cap height at fontSize 64
-            _text.anchor = TextAnchor.LowerLeft;
+            // TextMeshPro, not the legacy TextMesh: its shader renders in both eyes on the
+            // Quest (single-pass instanced). Needs TMP Essential Resources imported once.
+            _text = gameObject.AddComponent<TextMeshPro>();
+            _text.fontSize = 0.07f; // world-space TMP: 10 pt is about 1 m, so ~5 mm capitals
             _text.color = new Color(0.92f, 0.94f, 0.95f);
+            _text.alignment = TextAlignmentOptions.BottomLeft;
+            _text.rectTransform.pivot = new Vector2(0f, 0f);
+            _text.rectTransform.sizeDelta = new Vector2(0.32f, 0.12f);
         }
 
         static string Ms(double v) => double.IsNaN(v) ? "-" : v.ToString("0.0");
@@ -60,6 +64,8 @@ namespace LiveVR.UI
                 _sb.Append("Note round trip median ").Append(Ms(bridge.NoteRoundTrip.Median)).Append(" ms   clock +/-")
                    .Append((bridge.Clock.BestRttMicros / 2000.0).ToString("0.0")).Append(" ms").AppendLine();
             }
+
+            if (hands != null) _sb.AppendLine(hands.Status);
 
             if (live != null)
             {

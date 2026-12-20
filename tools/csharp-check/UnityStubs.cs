@@ -24,7 +24,7 @@ namespace UnityEngine {
   public struct Pose { public Vector3 position; public Quaternion rotation; }
   public static class Mathf { public static float Abs(float f)=>f; public static float Lerp(float a,float b,float t)=>a; public static float Max(float a,float b)=>a; public static int Clamp(int v,int a,int b)=>v; public static float Repeat(float t,float l)=>t; }
   public static class Time { public static float unscaledTime, timeSinceLevelLoad; public static int frameCount; }
-  public static class Debug { public static void Log(object o){} }
+  public static class Debug { public static void Log(object o){} public static void LogWarning(object o){} }
   public static class Application { public static bool runInBackground; public static bool isEditor; }
   public class Camera : Behaviour { public static Camera main; public Ray ScreenPointToRay(Vector3 p)=>default; }
   public struct Ray {}
@@ -33,7 +33,9 @@ namespace UnityEngine {
   public static class Physics { public static bool Raycast(Ray r, out RaycastHit h, float d){h=default;return false;} }
   public class Renderer : Component { public Material sharedMaterial; public void GetPropertyBlock(MaterialPropertyBlock b){} public void SetPropertyBlock(MaterialPropertyBlock b){} }
   public class MeshRenderer : Renderer {}
-  public class Material : Object {}
+  public class Material : Object { public Material(Shader s){} }
+  public class Shader : Object { public static Shader Find(string n)=>null; }
+  public class RectTransform : Transform { public Vector2 pivot, sizeDelta; }
   public class MaterialPropertyBlock { public void SetColor(string n, Color c){} }
   public class Font : Object { public Material material; }
   public static class Resources { public static T GetBuiltinResource<T>(string p)=>default; }
@@ -52,4 +54,13 @@ namespace Oculus.Interaction.Input {
   public enum HandJointId { HandIndexTip }
   public interface IHand { Handedness Handedness {get;} bool IsTrackedDataValid {get;} bool GetJointPose(HandJointId id, out UnityEngine.Pose pose); bool GetIndexFingerIsPinching(); }
   public class Hand : UnityEngine.MonoBehaviour, IHand { public Handedness Handedness=>0; public bool IsTrackedDataValid=>false; public bool GetJointPose(HandJointId id, out UnityEngine.Pose p){p=default;return false;} public bool GetIndexFingerIsPinching()=>false; }
+}
+
+namespace TMPro {
+  public enum TextAlignmentOptions { BottomLeft }
+  public class TextMeshPro : UnityEngine.Component { public string text; public float fontSize; public UnityEngine.Color color; public TextAlignmentOptions alignment; public UnityEngine.RectTransform rectTransform; }
+}
+namespace UnityEditor {
+  public static class AssetDatabase { public static T LoadAssetAtPath<T>(string p) where T : UnityEngine.Object => null; }
+  public static class EditorUtility { public static void SetDirty(UnityEngine.Object o){} }
 }
