@@ -1,1 +1,64 @@
 # LiveVR
+
+A Meta Quest 3 mixed reality controller for Ableton Live 12 on a Mac: hand-tracked
+pads, clip tiles and dials floating in your room, over home Wi-Fi.
+
+This repository is at **Phase 0, the technical spike**. Its job is to answer one
+question before the real app is built: *can a pad tap reach Live in under 20 ms
+(median) over Wi-Fi?*
+
+## How it fits together
+
+```
+ Quest 3 (Unity)                         Mac
+ ┌──────────────────────┐   UDP 9000    ┌──────────────────┐  IAC Driver  ┌──────────────┐
+ │ hand-tracked pads ───┼──────────────▶│ bridge (Python)  │─────────────▶│              │
+ │                      │◀── acks ──────│ notes -> MIDI    │   MIDI bus   │  Ableton     │
+ │ latency readout      │               └──────────────────┘              │  Live 12     │
+ │                      │   OSC 9010                                      │              │
+ │ clip tiles ──────────┼────────────────────────────────────────────────▶│ LiveVR       │
+ │                      │◀───────────── clip states, tempo (OSC 9011) ────│ Remote Script│
+ └──────────────────────┘                                                 └──────────────┘
+```
+
+- **Notes** skip Live's Remote Script, because scripts only run on Live's ~100 ms
+  display tick. The headset sends tiny UDP packets to a bridge on the Mac, which
+  plays them out of an IAC virtual MIDI bus into the armed track.
+- **Control and state** go over OSC to a custom Remote Script inside Live. In this
+  spike it reports tempo, play state, beat and a 4x4 window of clip states, and can
+  launch clips.
+- **Latency is measured on every note.** The headset and bridge keep a shared clock
+  estimate, so the bridge can log the time from the moment the headset detected the
+  press to the moment the MIDI left for Live.
+
+## What is here
+
+| Folder | What it is |
+| --- | --- |
+| [`bridge/`](bridge/) | Mac bridge app: UDP notes to IAC MIDI, discovery, clock pings, stuck-note protection, CSV latency log |
+| [`remote_script/LiveVR/`](remote_script/LiveVR/) | Live 12 Remote Script stub: OSC in and out, clip state, tempo, clip launch |
+| [`unity/Assets/LiveVR/`](unity/Assets/LiveVR/) | Unity scripts: four hand-tracked drum pads, a 4x4 clip window and a latency readout, built at runtime by one `SpikeRig` component |
+| [`tools/`](tools/) | `fake_headset.py` (test without the Quest), `osc_probe.py` (test the Remote Script), `analyze_latency.py` (gate verdict from a log), a compile check for the Unity scripts |
+| [`docs/`](docs/) | [Setup and test steps](docs/setup.md), [latency measurement plan](docs/phase0-latency-plan.md) |
+
+## Quick start
+
+Full steps, including where each setting lives, are in
+[docs/setup.md](docs/setup.md). The short version:
+
+1. **Bridge:** `cd bridge && python3 -m venv .venv && . .venv/bin/activate && pip install -r requirements.txt && python -m livevr_bridge`
+2. **Live:** copy `remote_script/LiveVR` to `~/Music/Ableton/User Library/Remote Scripts/`, pick *LiveVR* as a control surface, turn on *Track* input for *IAC Driver Bus 1*, and arm a Drum Rack track.
+3. **Check without the headset:** `python3 tools/fake_headset.py` should play the drum 100 times and print the latency.
+4. **Unity:** add the scripts to a Unity 6 project with the Meta XR SDK, put a `SpikeRig` on an empty GameObject, build to the Quest.
+5. **Measure:** follow [the latency plan](docs/phase0-latency-plan.md) and fill in its results table.
+
+## Tests
+
+```
+pip install pytest
+python -m pytest bridge/tests remote_script/tests     # protocol, bridge loop, Remote Script with a fake Live
+dotnet build tools/csharp-check/check.csproj         # Unity scripts compile check (no Unity needed)
+```
+
+The spec lives in the project's product spec doc (draft v0.2). Phase 0 exit gate:
+median tap-to-Live latency under 20 ms (NFR-1 also asks for p95 under 35 ms).

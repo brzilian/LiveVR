@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+bridge/logs/
+remote_script/LiveVR/logs/
+tools/csharp-check/bin/
+tools/csharp-check/obj/
+.DS_Store
+# Unity creates .meta files when this folder is copied or linked into a project.
+unity/**/*.meta
