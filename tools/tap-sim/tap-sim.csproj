@@ -1,0 +1,23 @@
+<!--
+  Tap detection simulator: runs the real TapTracker (unity/.../Interaction/TapDetector.cs)
+  against synthetic finger motion seen through a laggy, low-rate hand tracker.
+  Run from the repo root: dotnet run (project option) tools/tap-sim
+  Add the argument check to fail when the default settings regress (CI does).
+  The tracker model is a rough stand-in calibrated to Test 3 (about 106 ms finger to
+  detection); trust the comparisons between settings more than the absolute numbers.
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <NoWarn>CS0067;CS0649;CS0169;CS0414;CS0660;CS0661</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <Compile Include="../csharp-check/UnityStubs.cs" />
+    <Compile Include="../../unity/Assets/LiveVR/Scripts/Interaction/TapDetector.cs" />
+  </ItemGroup>
+</Project>

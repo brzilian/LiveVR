@@ -9,10 +9,12 @@ namespace LiveVR.Interaction
     /// A pressable tile with its own poke detection from fingertip positions.
     ///
     /// The top surface is the local XZ plane at y = 0, facing +Y. A fingertip must
-    /// first hover above the surface (inside its footprint) to arm, then push
-    /// <see cref="pressDepth"/> below it to press. Pressing fires on the way down, in
-    /// the same frame the depth is crossed. Coming in from the side or from below
-    /// never arms, which filters out the back of the hand (spec SPA-6).
+    /// first hover above the surface (inside its footprint) to arm. It presses when it
+    /// reaches <see cref="TapSettings.pressDepth"/>, or earlier when its downward speed
+    /// says it will get there within <see cref="TapSettings.leadTime"/> (prediction,
+    /// to hide hand tracking lag). It re-arms as soon as it rises a few millimeters
+    /// from its lowest point. Coming in from the side or from below never arms, which
+    /// filters out the back of the hand (spec SPA-6). The logic is in <see cref="TapTracker"/>.
     ///
     /// The root transform must not be scaled; size comes from <see cref="size"/>.
     /// </summary>
@@ -21,16 +23,16 @@ namespace LiveVR.Interaction
         [Tooltip("Width (x) and depth (z) of the top surface, meters.")]
         public Vector2 size = new Vector2(0.04f, 0.04f);
         public float thickness = 0.012f;
-        [Tooltip("How far past the surface the fingertip must go to press, meters.")]
-        public float pressDepth = 0.006f;
-        [Tooltip("The press releases when the fingertip rises above this depth, meters. Negative means above the surface.")]
-        public float releaseDepth = 0.003f;
-        [Tooltip("A fingertip this far above the surface arms the target and shows hover, meters.")]
-        public float hoverDistance = 0.05f;
         [Tooltip("Extra footprint around the tile that still counts, meters.")]
         public float margin = 0.004f;
         [Tooltip("Approximate fingertip radius: the joint is inside the finger pad.")]
         public float tipRadius = 0.007f;
+        public TapSettings tap = new TapSettings();
+
+        /// <summary>Counts over all targets since start, for the readout.</summary>
+        public static int PressCount, PredictedCount, ShallowCount;
+        /// <summary>A predicted press whose fingertip then stayed this far above the surface counts as shallow (maybe a false note), meters.</summary>
+        public const float ShallowLimit = 0.008f;
 
         public Color baseColor = new Color(0.3f, 0.3f, 0.32f);
         [Tooltip("0..1 extra brightness for state shown by Live (e.g. a playing clip).")]
@@ -51,8 +53,7 @@ namespace LiveVR.Interaction
 
         static readonly Color Cyan = new Color32(0x8F, 0xE3, 0xE8, 0xFF);
 
-        enum TipState { Away, Armed, Down }
-        readonly Dictionary<int, TipState> _tips = new Dictionary<int, TipState>();
+        readonly Dictionary<int, TapTracker> _tips = new Dictionary<int, TapTracker>();
         readonly List<int> _seen = new List<int>();
         bool _pointerPressed;
         Transform _visual;
@@ -87,32 +88,28 @@ namespace LiveVR.Interaction
             bool anyHover = false;
             _seen.Clear();
 
+            float now = Time.unscaledTime;
             foreach (var tip in Fingertips.Current)
             {
                 _seen.Add(tip.Id);
                 var local = transform.InverseTransformPoint(tip.Position);
                 float height = local.y - tipRadius; // finger surface above the tile surface
-                bool inside = Mathf.Abs(local.x) <= size.x / 2f + margin && Mathf.Abs(local.z) <= size.y / 2f + margin;
-                _tips.TryGetValue(tip.Id, out var state);
+                float hx = size.x / 2f, hz = size.y / 2f;
+                bool inside = Mathf.Abs(local.x) <= hx + margin && Mathf.Abs(local.z) <= hz + margin;
+                bool wide = Mathf.Abs(local.x) <= hx + margin * 3f && Mathf.Abs(local.z) <= hz + margin * 3f;
+                if (!_tips.TryGetValue(tip.Id, out var tracker))
+                    _tips[tip.Id] = tracker = new TapTracker();
 
-                switch (state)
+                var ev = tracker.Step(now, height, inside, wide, tap);
+                if (ev == TapEvent.Press)
                 {
-                    case TipState.Away:
-                    case TipState.Armed:
-                        if (!inside || height > hoverDistance) { state = TipState.Away; break; }
-                        if (height > 0f) { state = TipState.Armed; break; }
-                        // Below the surface: press only if it came from above.
-                        if (state == TipState.Armed && height <= -pressDepth) state = TipState.Down;
-                        break;
-                    case TipState.Down:
-                        bool wide = Mathf.Abs(local.x) <= size.x / 2f + margin * 3f && Mathf.Abs(local.z) <= size.y / 2f + margin * 3f;
-                        if (!wide) state = TipState.Away;
-                        else if (height > -releaseDepth) state = TipState.Armed;
-                        break;
+                    PressCount++;
+                    if (tracker.LastPressPredicted) PredictedCount++;
                 }
-                _tips[tip.Id] = state;
-                anyDown |= state == TipState.Down;
-                anyHover |= state == TipState.Armed;
+                else if (ev == TapEvent.Release && tracker.LastPressPredicted && tracker.LastPressLowest > ShallowLimit)
+                    ShallowCount++;
+                anyDown |= tracker.State == TapTracker.Phase.Down;
+                anyHover |= tracker.State == TapTracker.Phase.Armed && height > 0f;
             }
 
             // A fingertip that lost tracking releases.

@@ -161,3 +161,6 @@ contact) is the most promising fix, since it doesn't wait for tracking to catch 
 causes are the press needing the fingertip to go past the release depth before the
 next tap can arm, and hand tracking smoothing out short fast taps. Phase 1 should try
 a velocity-based trigger and a shorter re-arm, then repeat this test.
+
+**Next:** the Phase 1 spike that targets both problems, with retest steps, is in
+[phase1-tap-spike.md](phase1-tap-spike.md).

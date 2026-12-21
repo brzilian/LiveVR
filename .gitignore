@@ -9,3 +9,5 @@ tools/csharp-check/obj/
 .DS_Store
 # Unity creates .meta files when this folder is copied or linked into a project.
 unity/**/*.meta
+tools/tap-sim/bin/
+tools/tap-sim/obj/

@@ -16,14 +16,30 @@ namespace LiveVR.Input
         [Tooltip("Optional: a component implementing IHand for each hand. Found automatically if empty.")]
         public MonoBehaviour leftHand, rightHand;
 
+        [Tooltip("Ask the Quest for Fast Motion Mode (high-frequency hand tracking, about 60 Hz instead of 30) at start. " +
+                 "Only a hint: also set OVR Manager > Quest Features > Hand Tracking Frequency to High, or the headset's developer override.")]
+        public bool fastMotionMode = true;
+        [Tooltip("Display refresh rate to request at start, Hz (Quest 3: 72, 80, 90, 120). 0 leaves it alone. Higher = less wait per frame, more battery.")]
+        public float displayRefreshHz = 90f;
+
         IHand _left, _right;
         float _nextSearch;
+
+        // Hand data rate: how often the right index tip actually changes.
+        Vector3 _lastTip;
+        int _changes;
+        float _rateStart;
+
+        /// <summary>New hand samples per second seen by the app (right hand), or 0 before the first second.</summary>
+        public float HandDataHz { get; private set; }
+        /// <summary>What the start-up requests returned, for the readout.</summary>
+        public string QuestSettings { get; private set; } = "";
 
         public bool HasHands => _left != null || _right != null;
 
         /// <summary>One line for the readout: were the hands found, and are they tracked now.</summary>
         public string Status =>
-            $"Hands: left {State(_left)}, right {State(_right)}, fingertips {Fingertips.Current.Count}";
+            $"Hands: left {State(_left)}, right {State(_right)}, fingertips {Fingertips.Current.Count}, data {HandDataHz:0} Hz";
 
         static string State(IHand hand) =>
             hand == null ? "not found" : hand.IsTrackedDataValid ? "tracked" : "found, not tracked";
@@ -32,6 +48,31 @@ namespace LiveVR.Input
         {
             _left = leftHand as IHand;
             _right = rightHand as IHand;
+        }
+
+        void Start()
+        {
+            if (Application.isEditor) return;
+            string fmm = "off", hz = "unchanged";
+            try
+            {
+                if (fastMotionMode) fmm = OVRPlugin.RequestFastMotionMode(true).ToString();
+            }
+            catch (System.Exception e) { fmm = "failed (" + e.GetType().Name + ")"; }
+            try
+            {
+                if (displayRefreshHz > 0f)
+                {
+                    bool available = false;
+                    foreach (var f in OVRPlugin.systemDisplayFrequenciesAvailable)
+                        if (Mathf.Abs(f - displayRefreshHz) < 0.5f) available = true;
+                    if (available) OVRPlugin.systemDisplayFrequency = displayRefreshHz;
+                    hz = OVRPlugin.systemDisplayFrequency.ToString("0") + " Hz" + (available ? "" : " (" + displayRefreshHz.ToString("0") + " not offered)");
+                }
+            }
+            catch (System.Exception e) { hz = "failed (" + e.GetType().Name + ")"; }
+            QuestSettings = $"Fast motion request: {fmm}   display {hz}";
+            Debug.Log("[LiveVR] " + QuestSettings);
         }
 
         void Update()
@@ -43,6 +84,23 @@ namespace LiveVR.Input
             }
             ReportTip(_left, 0);
             ReportTip(_right, 1);
+            MeasureRate();
+        }
+
+        void MeasureRate()
+        {
+            if (_right != null && _right.IsTrackedDataValid && _right.GetJointPose(HandJointId.HandIndexTip, out Pose pose))
+            {
+                if (pose.position != _lastTip) _changes++;
+                _lastTip = pose.position;
+            }
+            float elapsed = Time.unscaledTime - _rateStart;
+            if (elapsed >= 1f)
+            {
+                HandDataHz = _changes / elapsed;
+                _changes = 0;
+                _rateStart = Time.unscaledTime;
+            }
         }
 
         void FindHands()

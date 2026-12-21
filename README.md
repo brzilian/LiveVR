@@ -38,8 +38,8 @@ question before the real app is built: *can a pad tap reach Live in under 20 ms
 | [`bridge/`](bridge/) | Mac bridge app: UDP notes to IAC MIDI, discovery, clock pings, stuck-note protection, CSV latency log |
 | [`remote_script/LiveVR/`](remote_script/LiveVR/) | Live 12 Remote Script stub: OSC in and out, clip state, tempo, clip launch |
 | [`unity/Assets/LiveVR/`](unity/Assets/LiveVR/) | Unity scripts: four hand-tracked drum pads, a 4x4 clip window and a latency readout, built at runtime by one `SpikeRig` component |
-| [`tools/`](tools/) | `fake_headset.py` (test without the Quest), `osc_probe.py` (test the Remote Script), `analyze_latency.py` (gate verdict from a log), a compile check for the Unity scripts |
-| [`docs/`](docs/) | [Setup and test steps](docs/setup.md), [latency measurement plan](docs/phase0-latency-plan.md) |
+| [`tools/`](tools/) | `fake_headset.py` (test without the Quest), `osc_probe.py` (test the Remote Script), `analyze_latency.py` (gate verdict from a log), a compile check for the Unity scripts, `tap-sim` (tap detection simulator) |
+| [`docs/`](docs/) | [Setup and test steps](docs/setup.md), [latency measurement plan](docs/phase0-latency-plan.md), [Phase 1 tap spike and retest steps](docs/phase1-tap-spike.md) |
 
 ## Quick start
 

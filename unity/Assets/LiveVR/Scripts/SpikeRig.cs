@@ -30,6 +30,26 @@ namespace LiveVR
                  "Use 0 for the desk test, where the desk stops the finger at the surface.")]
         [Range(0f, 15f)] public float pressDepthMm = 6f;
 
+        [Header("Tap detection (pads only; changes apply while playing)")]
+        [Tooltip("Fire the note early, from how fast the fingertip is moving toward the pad, to hide hand tracking lag.")]
+        public bool predictEarly = true;
+        [Tooltip("How far ahead to predict the fingertip, ms. More = earlier notes, but more notes from fingers that stop just above a pad.")]
+        [Range(0f, 120f)] public float leadTimeMs = 40f;
+        [Tooltip("Slowest downward fingertip speed that may fire early, m/s.")]
+        [Range(0.05f, 2f)] public float minSpeed = 0.1f;
+        [Tooltip("Early firing only happens this close above the pad, mm.")]
+        [Range(0f, 60f)] public float predictWindowMm = 20f;
+        [Tooltip("After a hit, how far the fingertip must rise from its lowest point before the next hit counts, mm. Lower helps fast rolls; too low lets jitter double-trigger.")]
+        [Range(1f, 15f)] public float rearmMm = 5f;
+        [Tooltip("Shortest time between two hits from one fingertip, ms. 16th notes at 120 BPM are 125 ms apart.")]
+        [Range(0f, 200f)] public float retriggerMs = 60f;
+
+        [Header("Hand tracking (applied at start)")]
+        [Tooltip("Ask for Fast Motion Mode (high-frequency hand tracking). Also set OVR Manager > Quest Features > Hand Tracking Frequency to High.")]
+        public bool fastMotionMode = true;
+        [Tooltip("Display refresh rate to request, Hz (Quest 3: 72, 80, 90, 120). 0 leaves the default.")]
+        public float displayRefreshHz = 90f;
+
         [Header("Look")]
         [Tooltip("URP material for the pads and tiles. Filled in automatically in the Editor; save the scene after.")]
         public Material tileMaterial;
@@ -48,6 +68,7 @@ namespace LiveVR
         LiveClient _live;
         IsdkHandFingertips _hands;
         Transform _panel;
+        NotePad[] _pads;
         float _pinchStart = -1f;
         bool _placed;
 
@@ -82,9 +103,11 @@ namespace LiveVR
             _live = gameObject.AddComponent<LiveClient>();
             _live.bridge = _bridge;
             _hands = gameObject.AddComponent<IsdkHandFingertips>();
+            _hands.fastMotionMode = fastMotionMode;
+            _hands.displayRefreshHz = displayRefreshHz;
 
             _panel = new GameObject("LiveVR Panel").transform;
-            var pads = BuildPads();
+            var pads = _pads = BuildPads();
             BuildClipWindow();
             BuildHud();
 
@@ -105,10 +128,7 @@ namespace LiveVR
                 var target = go.AddComponent<PokeTarget>();
                 target.size = new Vector2(padSize, padSize);
                 target.baseColor = PadColors[i % PadColors.Length];
-                target.pressDepth = pressDepthMm / 1000f;
-                // Release 3 mm above the press point, so tracking jitter can't retrigger.
-                // At press depth 0 that is 3 mm above the surface (a negative depth).
-                target.releaseDepth = target.pressDepth - 0.003f;
+                ApplyTap(target.tap);
                 var pad = go.AddComponent<NotePad>();
                 pad.bridge = _bridge;
                 pad.note = padNotes[i];
@@ -116,6 +136,17 @@ namespace LiveVR
                 pads[i] = pad;
             }
             return pads;
+        }
+
+        void ApplyTap(TapSettings t)
+        {
+            t.pressDepth = pressDepthMm / 1000f;
+            t.predict = predictEarly;
+            t.leadTime = leadTimeMs / 1000f;
+            t.minSpeed = minSpeed;
+            t.predictWindow = predictWindowMm / 1000f;
+            t.rearmDistance = rearmMm / 1000f;
+            t.retriggerTime = retriggerMs / 1000f;
         }
 
         void BuildClipWindow()
@@ -135,6 +166,8 @@ namespace LiveVR
                 var target = go.AddComponent<PokeTarget>();
                 target.size = new Vector2(w, d);
                 target.thickness = 0.008f;
+                // Clip launches stay on contact only: a false early launch is worse than a late one.
+                target.tap.predict = false;
                 var tile = go.AddComponent<ClipTile>();
                 tile.live = _live;
                 tile.column = col;
@@ -157,6 +190,9 @@ namespace LiveVR
 
         void Update()
         {
+            // Cheap, and lets you tune the pads from the Inspector while playing (Editor or Quest Link).
+            if (_pads != null) foreach (var pad in _pads) if (pad != null) ApplyTap(pad.Target.tap);
+
             var head = Camera.main != null ? Camera.main.transform : null;
             if (head == null) return;
 
