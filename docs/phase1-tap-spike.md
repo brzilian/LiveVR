@@ -133,3 +133,48 @@ rebuild), and once with **Predict Early** unticked (rebuild).
 Test 3 median and range, Test 4 missed and extra notes (eighths, and sixteenths if
 run), the readout's `data` rate and `Hits / early / early but shallow` counts, and
 whether any notes felt like they fired without a tap.
+
+## Results
+
+Test 3 recordings were measured by script, not by ear. The knock is the loud,
+low-frequency burst. Live's sound is found at 3 to 12 kHz, where the knock is quiet:
+"start" is where it first rises clearly, and "loudest" is its main peak. The Phase 0
+result (115 ms) was taken on Live's main bump, so compare it with "loudest".
+
+| Run | Taps | Live's sound, loudest | Live's sound, start | Missed (Test 4) |
+| --- | --- | --- | --- | --- |
+| Phase 0, press depth 0 | 32 | 115 ms median (94 to 171) | not measured | 7 of 64 |
+| Phase 1, Lead Time 40 ms | 28 | 125 ms median, p95 145 | 92 ms median, p95 126 | **0 of 64** |
+| Phase 1, Lead Time 65 ms | 45 | 109 ms median, p95 130 | 97 ms median, p95 112 | |
+
+Missed taps are fixed. Latency barely moved: from 40 to 65 ms of lead, the loudest
+point came 16 ms earlier, the start didn't move, and neither is clearly better than
+Phase 0. The readout showed only 1 "early but shallow" hit at 65 ms. The simulator
+predicted 55 to 70 ms, so on the headset the prediction gains much less than the model
+says. Per-tap numbers: project files `journal/latency-test3-phase1-lead40-20261221.csv`
+and `...-lead65-...csv`.
+
+Readout: `Fast motion request: Success`. The display showed 72 Hz because the first
+build read the rate back before the 90 Hz request took effect; `data 90 Hz` shows the
+display really ran at 90. The readout now shows the rate live.
+
+## Reading the "fired before tracked contact" line
+
+Added after the Lead Time 65 run, so prediction can be tuned on the headset without a
+recording. The readout line looks like:
+
+`Fired before tracked contact  last 31.0  median 28.0 ms   n=24   finger speed at hit 0.42 m/s`
+
+- **median ... ms**: for early hits, how long the note fired before the tracked
+  fingertip reached the pad. This is the time prediction saves; the rest of the delay is
+  hand tracking itself. The simulator expects about 30 to 55 ms at Lead Time 40.
+- **n**: early hits that later reached the pad in tracking. If it stays far below the
+  `early` count on the line above, the tracked finger often stops above the pad (tipRadius or
+  pad height off by a few mm), so contact firing alone would miss those taps.
+- **finger speed at hit**: tracked downward speed when the note fired. Real desk taps are
+  about 0.5 to 1 m/s. If this reads far lower, tracking smooths the stroke, and longer lead
+  time can't help much; that would point at the hand data itself.
+
+How to use it: tap 20 times, read the line, change **Lead Time Ms** (it applies while
+playing, so no rebuild is needed when using Quest Link), and repeat. Keep "early but shallow"
+near 0.
