@@ -110,7 +110,7 @@ def test_surface_session_commands_and_ring_highlight():
         dest = ("127.0.0.1", 9010)
         for msg in [osc.encode("/livevr/hello", port, 8, 8),
                     osc.encode("/livevr/clip/fire", 0, 0),   # empty, armed: records
-                    osc.encode("/livevr/clip/fire", 1, 0),   # empty, not armed: ignored
+                    osc.encode("/livevr/clip/fire", 1, 0),   # empty, not armed: Live stops the track
                     osc.encode("/livevr/track/stop", 1),
                     osc.encode("/livevr/stop_all"),
                     osc.encode("/livevr/clip/delete", 0, 0),  # locked in Perform
@@ -119,7 +119,7 @@ def test_surface_session_commands_and_ring_highlight():
         import time
         time.sleep(0.05)
         surface._tick()
-        assert log == [("fire", "vox-empty"), "stop Keys", "stop all"]
+        assert log == [("fire", "vox-empty"), ("fire", "keys-empty"), "stop Keys", "stop all"]
         assert surface._mirror.track_offset == 4  # 12 tracks, bank of 8: clamped to the last 8
         assert highlights[-1] == (4, 0, 8, 8, False)
 

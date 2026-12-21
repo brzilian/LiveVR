@@ -8,8 +8,7 @@ this rate.
 Messages in (UDP 9010):
   /livevr/hello  [i reply_port] [i width] [i height]   register the headset, get full state
   /livevr/ping   i seq                                 answered with /livevr/pong i seq
-  /livevr/clip/fire   i col i row                      launch a clip in the window (an empty slot
-                                                       only on an armed track, where it records)
+  /livevr/clip/fire   i col i row                      fire a slot in the window, as Live does
   /livevr/track/stop  i col
   /livevr/scene/fire  i row
   /livevr/stop_all                                     stop every clip in the set
@@ -178,16 +177,10 @@ class LiveVRSurface(ControlSurface):
                 self._headset = (addr[0], DEFAULT_REPLY_PORT)
             self._send("/livevr/pong", [int(args[0]) if args else 0])
         elif address == "/livevr/clip/fire":
-            col = int(args[0])
-            slot = self._slot(song, col, int(args[1]))
-            if slot is None:
-                return
-            # Firing an empty slot records on an armed track (SES-6). On any other track Live
-            # would stop the track instead; the panel has stop buttons for that, so a stray
-            # tap on an empty tile does nothing.
-            # A group track's slot launches the clips under it.
-            if (slot.has_clip or getattr(slot, "controls_other_clips", False)
-                    or getattr(self._track(song, col), "arm", False)):
+            # Same as clicking the slot in Live: a clip launches; an empty slot records on an
+            # armed track and stops the track otherwise; a group slot launches its clips.
+            slot = self._slot(song, int(args[0]), int(args[1]))
+            if slot is not None:
                 slot.fire()
         elif address == "/livevr/track/stop":
             track = self._track(song, int(args[0]))
