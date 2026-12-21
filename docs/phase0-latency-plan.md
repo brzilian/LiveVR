@@ -123,7 +123,7 @@ Fill in one row per run. Wi-Fi band and router model help when comparing later.
 | Measure | Value |
 | --- | --- |
 | Live buffer size and Overall Latency (leg C) | Overall Latency 4.44 ms (buffer size not recorded) |
-| Test 3: knock-to-sound gap (A + B + C) | Take 1 (2026-12-20): median 115 ms, range 105 to 121 ms, 16 taps. Take 2: not usable, Live's sound was too quiet under the knock's decay to pair reliably |
+| Test 3: knock-to-sound gap (A + B + C) | Take 1 (2026-12-20): median 115 ms, range 105 to 121 ms, 16 taps. Take 2: not usable, Live's sound was too quiet under the knock's decay to pair reliably. Take 3 (2026-12-21, Press Depth Mm 0): median 115 ms, p95 138 ms, range 94 to 171 ms, 32 of 35 taps paired (3 knocks had no clear Live sound after them) |
 | Estimated hand tracking and detection lag (leg A) | About 106 ms: 115 ms minus 4.5 ms (leg B) minus 4.4 ms (leg C) |
 | Test 4: missed pokes at 4 taps/s and 8 taps/s | |
 | Test 5: control round trip median | |
@@ -149,5 +149,11 @@ expected. Two causes to separate in Phase 1:
    this. Retest Test 3 with **SpikeRig > Press Depth Mm** set to 0 (set it in the Editor, save the scene, rebuild).
 2. **Hand tracking lag itself.** Try the Quest's high-frequency hand tracking and a
    90 or 120 Hz display rate, then retest.
+
+**Retest with press depth 0 (2026-12-21):** knock to sound is unchanged at a 115 ms
+median (32 taps). So the press threshold was not the cause: the ~106 ms is in hand
+tracking itself, between the finger moving and the app seeing it. Cause 2 above is
+what Phase 1 has to attack, and firing early from fingertip speed (predicting the
+contact) is the most promising fix, since it doesn't wait for tracking to catch up.
 
 Missed pokes (Test 4) are still to measure.
