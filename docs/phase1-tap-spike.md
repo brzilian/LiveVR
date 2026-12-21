@@ -136,10 +136,27 @@ whether any notes felt like they fired without a tap.
 
 ## Results
 
-| Test | Phase 0 | Phase 1 (2026-12-21) |
-| --- | --- | --- |
-| Test 3: knock to sound, median | 115 ms (94 to 171) | **91 ms (76 to 103)**, 19 clearly paired taps of 28, at about 2 taps a second. Live's sound was about 30 dB under the knock; it was found at 300 to 1000 Hz after subtracting the knock's own sound |
-| Test 4: missed eighth notes at 120 BPM | 7 of 64 | **0 of 64** |
-| Readout | | `Fast motion request: Success`, display showed 72 Hz (the first build read the rate back before the 90 Hz request took effect; the readout now shows it live) |
+Test 3 recordings were measured by script, not by ear. The knock is the loud,
+low-frequency burst. Live's sound is found at 3 to 12 kHz, where the knock is quiet:
+"start" is where it first rises clearly, and "loudest" is its main peak. The Phase 0
+result (115 ms) was taken on Live's main bump, so compare it with "loudest".
 
-Simulator predicted 55 to 70 ms; the headset gives 91 ms. Next: confirm the `data` rate is about 60 Hz, then try Lead Time 60 to 70 ms while watching the "early but shallow" count.
+| Run | Taps | Live's sound, loudest | Live's sound, start | Missed (Test 4) |
+| --- | --- | --- | --- | --- |
+| Phase 0, press depth 0 | 32 | 115 ms median (94 to 171) | not measured | 7 of 64 |
+| Phase 1, Lead Time 40 ms | 28 | 125 ms median, p95 145 | 92 ms median, p95 126 | **0 of 64** |
+| Phase 1, Lead Time 65 ms | 45 | 109 ms median, p95 130 | 97 ms median, p95 112 | |
+
+Missed taps are fixed. Latency barely moved: from 40 to 65 ms of lead, the loudest
+point came 16 ms earlier, the start didn't move, and neither is clearly better than
+Phase 0. The readout showed only 1 "early but shallow" hit at 65 ms. The simulator
+predicted 55 to 70 ms, so on the headset the prediction gains much less than the model
+says. Per-tap numbers: project files `journal/latency-test3-phase1-lead40-20261221.csv`
+and `...-lead65-...csv`.
+
+Readout: `Fast motion request: Success`. The display showed 72 Hz because the first
+build read the rate back before the 90 Hz request took effect; `data 90 Hz` shows the
+display really ran at 90. The readout now shows the rate live.
+
+Next: measure in the app how many milliseconds each early hit actually fires before
+contact, so the gain can be seen without a recording.
