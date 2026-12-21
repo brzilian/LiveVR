@@ -1,0 +1,87 @@
+using TMPro;
+using UnityEngine;
+
+namespace LiveVR.UI
+{
+    /// <summary>
+    /// The smoked glass design language from the spec, in one place: colors, materials,
+    /// and helpers that make flat shapes and labels on a panel.
+    ///
+    /// Panels lie in their local XZ plane facing +Y (like PokeTarget), so "up" on the
+    /// panel is +Z and text is laid flat with Euler(90, 0, 0).
+    /// </summary>
+    public static class Look
+    {
+        /// <summary>The app's own color: hover, focus, selection, beat. Never a clip state.</summary>
+        public static readonly Color Cyan = new Color32(0x8F, 0xE3, 0xE8, 0xFF);
+        /// <summary>Panel glass, #101114 at 75%.</summary>
+        public static readonly Color Glass = new Color(0x10 / 255f, 0x11 / 255f, 0x14 / 255f, 0.75f);
+        public static readonly Color Edge = new Color(0.62f, 0.65f, 0.70f);
+        public static readonly Color Text = new Color(0.92f, 0.94f, 0.95f);
+        public static readonly Color TextDim = new Color(0.58f, 0.61f, 0.66f);
+        public static readonly Color Outline = new Color(0.36f, 0.38f, 0.42f);
+        public static readonly Color ButtonBody = new Color(0.20f, 0.21f, 0.24f);
+        /// <summary>Red means recording only.</summary>
+        public static readonly Color Record = new Color(0.92f, 0.18f, 0.16f);
+
+        /// <summary>Opaque URP Lit, for tiles, buttons and icons (set by LiveVRApp).</summary>
+        public static Material Solid;
+        /// <summary>Transparent URP material for the glass slab (set by LiveVRApp).</summary>
+        public static Material GlassMaterial;
+
+        static MaterialPropertyBlock _props;
+
+        public static void SetColor(Renderer r, Color c)
+        {
+            if (r == null) return;
+            if (_props == null) _props = new MaterialPropertyBlock();
+            r.GetPropertyBlock(_props);
+            _props.SetColor("_BaseColor", c); // URP
+            _props.SetColor("_Color", c);     // Built-in
+            r.SetPropertyBlock(_props);
+        }
+
+        /// <summary>A flat mesh object lying on the parent's XZ plane, a hair above it.</summary>
+        public static MeshRenderer Shape(Transform parent, string name, Mesh mesh, Color color, float lift = 0.0004f, Material material = null)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = new Vector3(0, lift, 0);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var r = go.AddComponent<MeshRenderer>();
+            r.sharedMaterial = material != null ? material : Solid;
+            SetColor(r, color);
+            return r;
+        }
+
+        /// <summary>
+        /// World-space TextMeshPro lying flat on the parent, reading along +X with its top
+        /// toward +Z. <paramref name="capHeight"/> is in meters (spec: 5 mm Perform, 4 mm Produce).
+        /// </summary>
+        public static TextMeshPro Label(Transform parent, string name, Vector3 localPos, Vector2 box, float capHeight,
+            TextAlignmentOptions align, Color color)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPos + new Vector3(0, 0.0008f, 0);
+            go.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            var t = go.AddComponent<TextMeshPro>();
+            // World-space TMP: cap height is about 0.07 x font size (in meters).
+            t.fontSize = capHeight / 0.07f;
+            t.color = color;
+            t.alignment = align;
+            t.textWrappingMode = TextWrappingModes.NoWrap;
+            t.overflowMode = TextOverflowModes.Ellipsis;
+            t.rectTransform.sizeDelta = box;
+            t.text = "";
+            return t;
+        }
+
+        /// <summary>Black or white, whichever reads better on this background.</summary>
+        public static Color TextOn(Color bg)
+        {
+            float l = 0.2126f * bg.r + 0.7152f * bg.g + 0.0722f * bg.b;
+            return l > 0.45f ? new Color(0.06f, 0.06f, 0.07f) : Text;
+        }
+    }
+}

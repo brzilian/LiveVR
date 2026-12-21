@@ -97,6 +97,7 @@ namespace LiveVR
                 Debug.LogWarning("[LiveVR] SpikeRig has no Tile Material; pads may render pink on the Quest.");
             }
             PokeTarget.SharedMaterial = tileMaterial;
+            UI.Look.Solid = tileMaterial;
 
             _bridge = gameObject.AddComponent<BridgeClient>();
             _bridge.manualHost = macAddress;

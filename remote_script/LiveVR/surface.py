@@ -8,17 +8,23 @@ this rate.
 Messages in (UDP 9010):
   /livevr/hello  [i reply_port] [i width] [i height]   register the headset, get full state
   /livevr/ping   i seq                                 answered with /livevr/pong i seq
-  /livevr/clip/fire   i col i row                      launch a clip in the window
+  /livevr/clip/fire   i col i row                      launch a clip in the window (an empty slot
+                                                       only on an armed track, where it records)
   /livevr/track/stop  i col
   /livevr/scene/fire  i row
+  /livevr/stop_all                                     stop every clip in the set
   /livevr/transport/play, /livevr/transport/stop
-  /livevr/ring   i track_offset i scene_offset         move the window
+  /livevr/ring   i track_offset i scene_offset         move the window to an absolute place
+  /livevr/ring/move  i d_tracks i d_scenes             move the window by a step (1) or a bank (8)
+  /livevr/workspace  s perform|produce                 Perform refuses editing commands
 
 Messages out (to the headset, default UDP 9011):
   /livevr/ring i width i height i track_offset i scene_offset i num_tracks i num_scenes
   /livevr/tempo f bpm      /livevr/playing i 0|1      /livevr/beat i beat
-  /livevr/track i col s name i rgb
+  /livevr/track i col s name i rgb i arm i stop      arm: 1 on 0 off -1 can't; stop: 0 idle 1 playing 2 stopping
+  /livevr/scene i row s name i rgb i state           state: 0 idle 1 queued -1 no scene
   /livevr/clip  i col i row i state s name i rgb      state: 0 empty 1 stopped 2 queued 3 playing 4 recording
+  /livevr/clip/progress i col i row f fraction f loop_beats   playing clips only
   /livevr/pong  i seq
 """
 
@@ -35,6 +41,12 @@ from .state import SetMirror
 LISTEN_PORT = 9010
 DEFAULT_REPLY_PORT = 9011
 
+# Editing commands the Perform workspace locks (spec WSP-2). None are implemented yet;
+# the guard is here so they can't slip through when they are.
+EDIT_COMMANDS = frozenset([
+    "/livevr/clip/delete", "/livevr/clip/duplicate", "/livevr/clip/quantize", "/livevr/clip/length",
+])
+
 logger = logging.getLogger("livevr")
 
 
@@ -44,6 +56,8 @@ class LiveVRSurface(ControlSurface):
         self._start_logging()
         self._mirror = SetMirror()
         self._headset = None
+        self._workspace = "perform"
+        self._highlight = None
         self._sock = None
         try:
             self._sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -111,9 +125,30 @@ class LiveVRSurface(ControlSurface):
         song = self._live_song()
         for address, args in self._mirror.diff(song):
             self._send(address, args)
+        for address, args in self._mirror.progress(song):
+            self._send(address, args)
+        self._update_highlight()
         beat = self._mirror.beat(song)
         if beat is not None:
             self._send("/livevr/beat", [beat])
+
+    def _update_highlight(self):
+        """Draw the session ring box in Live's Session view (spec SES-5)."""
+        m = self._mirror
+        box = (m.track_offset, m.scene_offset, m.width, m.height)
+        if box == self._highlight:
+            return
+        self._highlight = box
+        self._set_highlight(*box)
+
+    def _set_highlight(self, track_offset, scene_offset, width, height):
+        c_instance = getattr(self, "_c_instance", None)
+        if c_instance is None:
+            return
+        try:
+            c_instance.set_session_highlight(track_offset, scene_offset, width, height, False)
+        except Exception as exc:  # not in every Live version; the box is only a nicety
+            logger.info("Session highlight not available: %s", exc)
 
     def _live_song(self):
         # In ableton.v2 (Live 11 and 12) `song` is a property; in the older _Framework
@@ -125,6 +160,9 @@ class LiveVRSurface(ControlSurface):
 
     def _handle(self, address, args, addr):
         song = self._live_song()
+        if address in EDIT_COMMANDS and self._workspace == "perform":
+            logger.info("Refused %s: editing is locked in Perform", address)
+            return
         if address == "/livevr/hello":
             reply_port = int(args[0]) if args else DEFAULT_REPLY_PORT
             if len(args) >= 3:
@@ -132,6 +170,7 @@ class LiveVRSurface(ControlSurface):
                 self._mirror.height = max(1, min(16, int(args[2])))
             self._headset = (addr[0], reply_port)
             self._mirror.reset()
+            self._highlight = None
             logger.info("Headset registered at %s:%d", *self._headset)
             self.show_message("LiveVR: headset connected (%s)" % addr[0])
         elif address == "/livevr/ping":
@@ -139,8 +178,16 @@ class LiveVRSurface(ControlSurface):
                 self._headset = (addr[0], DEFAULT_REPLY_PORT)
             self._send("/livevr/pong", [int(args[0]) if args else 0])
         elif address == "/livevr/clip/fire":
-            slot = self._slot(song, int(args[0]), int(args[1]))
-            if slot is not None:
+            col = int(args[0])
+            slot = self._slot(song, col, int(args[1]))
+            if slot is None:
+                return
+            # Firing an empty slot records on an armed track (SES-6). On any other track Live
+            # would stop the track instead; the panel has stop buttons for that, so a stray
+            # tap on an empty tile does nothing.
+            # A group track's slot launches the clips under it.
+            if (slot.has_clip or getattr(slot, "controls_other_clips", False)
+                    or getattr(self._track(song, col), "arm", False)):
                 slot.fire()
         elif address == "/livevr/track/stop":
             track = self._track(song, int(args[0]))
@@ -150,6 +197,8 @@ class LiveVRSurface(ControlSurface):
             s = self._mirror.scene_offset + int(args[0])
             if 0 <= s < len(song.scenes):
                 song.scenes[s].fire()
+        elif address == "/livevr/stop_all":
+            song.stop_all_clips()
         elif address == "/livevr/transport/play":
             song.start_playing()
         elif address == "/livevr/transport/stop":
@@ -157,6 +206,13 @@ class LiveVRSurface(ControlSurface):
         elif address == "/livevr/ring":
             self._mirror.track_offset = max(0, int(args[0]))
             self._mirror.scene_offset = max(0, int(args[1]))
+            self._mirror.clamp(len(song.visible_tracks), len(song.scenes))
+        elif address == "/livevr/ring/move":
+            self._mirror.move(int(args[0]), int(args[1]), len(song.visible_tracks), len(song.scenes))
+        elif address == "/livevr/workspace":
+            name = str(args[0]).lower() if args else "perform"
+            self._workspace = "produce" if name == "produce" else "perform"
+            logger.info("Workspace: %s", self._workspace)
         else:
             logger.info("Unknown message %s %r", address, args)
 
@@ -175,6 +231,7 @@ class LiveVRSurface(ControlSurface):
 
     def disconnect(self):
         logger.info("LiveVR stopping")
+        self._set_highlight(-1, -1, -1, -1)
         if self._sock is not None:
             self._sock.close()
             self._sock = None

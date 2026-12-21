@@ -1,0 +1,179 @@
+using LiveVR.Input;
+using LiveVR.Interaction;
+using LiveVR.Net;
+using LiveVR.Panels;
+using LiveVR.UI;
+using UnityEngine;
+
+namespace LiveVR
+{
+    /// <summary>
+    /// The LiveVR app in one component (Phase 1). Add it to an empty GameObject in a
+    /// scene with the Meta camera rig, passthrough and hand tracking, and press Play.
+    ///
+    /// It connects to the bridge and the LiveVR Remote Script, and opens the workspace's
+    /// panels. For now that is the clip launcher; Mix and Device macros come next.
+    /// Use it instead of SpikeRig (turn the SpikeRig GameObject off, or use another scene):
+    /// both open the same network ports.
+    /// </summary>
+    public class LiveVRApp : MonoBehaviour
+    {
+        [Header("Network")]
+        [Tooltip("Mac IP. Leave empty to find the bridge automatically.")]
+        public string macAddress = "";
+
+        [Header("Workspace")]
+        [Tooltip("Perform locks editing actions and uses large targets. Until the palm menu exists, pick it here.")]
+        public WorkspaceKind workspace = WorkspaceKind.Perform;
+
+        [Header("Clip launcher")]
+        [Tooltip("How far past a tile a fingertip must go to launch, mm. Use 0 if you rest the panel on a desk.")]
+        [Range(0f, 15f)] public float pressDepthMm = 6f;
+
+        [Header("Hand tracking (applied at start)")]
+        [Tooltip("Ask for Fast Motion Mode (high-frequency hand tracking). Also set OVR Manager > Quest Features > Hand Tracking Frequency to High.")]
+        public bool fastMotionMode = true;
+        [Tooltip("Display refresh rate to request, Hz (Quest 3: 72, 80, 90, 120). 0 leaves the default.")]
+        public float displayRefreshHz = 90f;
+
+        [Header("Look (filled in automatically in the Editor; save the scene after)")]
+        [Tooltip("Opaque URP Lit material for tiles, buttons and icons.")]
+        public Material tileMaterial;
+        [Tooltip("Transparent URP material for the smoked glass panels. Made as Assets/LiveVR/Materials/LiveVR Glass.mat.")]
+        public Material glassMaterial;
+
+        [Header("Debug")]
+        [Tooltip("Show the latency readout under the panel.")]
+        public bool showReadout;
+
+        BridgeClient _bridge;
+        LiveClient _live;
+        IsdkHandFingertips _hands;
+        ClipLauncherPanel _clips;
+
+        public LiveClient Live => _live;
+
+#if UNITY_EDITOR
+        const string GlassPath = "Assets/LiveVR/Materials/LiveVR Glass.mat";
+
+        // Runs in the Editor when the component is added or the scene loads. Assigning the
+        // materials here saves them into the scene, so the build includes them (a material
+        // made at runtime renders pink on the Quest).
+        void OnValidate()
+        {
+            if (tileMaterial == null)
+            {
+                tileMaterial = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>(
+                    "Packages/com.unity.render-pipelines.universal/Runtime/Materials/Lit.mat");
+                if (tileMaterial != null) UnityEditor.EditorUtility.SetDirty(this);
+                else Debug.LogWarning("[LiveVR] Assign a URP Lit material to LiveVRApp > Tile Material.");
+            }
+            if (glassMaterial == null) UnityEditor.EditorApplication.delayCall += MakeGlassMaterial;
+        }
+
+        void MakeGlassMaterial()
+        {
+            if (this == null || glassMaterial != null) return;
+            var m = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>(GlassPath);
+            if (m == null)
+            {
+                var shader = Shader.Find("Universal Render Pipeline/Unlit");
+                if (shader == null)
+                {
+                    Debug.LogWarning("[LiveVR] URP Unlit shader not found; make a transparent material for LiveVRApp > Glass Material.");
+                    return;
+                }
+                m = new Material(shader) { name = "LiveVR Glass" };
+                MakeTransparent(m);
+                if (!UnityEditor.AssetDatabase.IsValidFolder("Assets/LiveVR")) UnityEditor.AssetDatabase.CreateFolder("Assets", "LiveVR");
+                if (!UnityEditor.AssetDatabase.IsValidFolder("Assets/LiveVR/Materials")) UnityEditor.AssetDatabase.CreateFolder("Assets/LiveVR", "Materials");
+                UnityEditor.AssetDatabase.CreateAsset(m, GlassPath);
+                UnityEditor.AssetDatabase.SaveAssets();
+                Debug.Log("[LiveVR] Made " + GlassPath + ". Save the scene so the build keeps it.");
+            }
+            glassMaterial = m;
+            UnityEditor.EditorUtility.SetDirty(this);
+        }
+#endif
+
+        const int GlassQueue = 2900;
+
+        /// <summary>URP Unlit or Lit, alpha blended, drawn after opaque objects.</summary>
+        public static void MakeTransparent(Material m)
+        {
+            m.SetFloat("_Surface", 1f);       // Transparent
+            m.SetFloat("_Blend", 0f);         // Alpha
+            m.SetFloat("_SrcBlend", 5f);      // SrcAlpha
+            m.SetFloat("_DstBlend", 10f);     // OneMinusSrcAlpha
+            m.SetFloat("_SrcBlendAlpha", 1f); // One: keeps alpha for passthrough to show through
+            m.SetFloat("_DstBlendAlpha", 10f);
+            m.SetFloat("_ZWrite", 0f);
+            m.SetOverrideTag("RenderType", "Transparent");
+            m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            // Before other transparent things (text is transparent too), so labels on the glass aren't darkened by it.
+            m.renderQueue = GlassQueue;
+            m.SetColor("_BaseColor", Look.Glass);
+        }
+
+        void Awake()
+        {
+            Application.runInBackground = true;
+            Workspace.Current = workspace;
+
+            if (tileMaterial == null)
+            {
+                var shader = Shader.Find("Universal Render Pipeline/Lit");
+                if (shader != null) tileMaterial = new Material(shader);
+                Debug.LogWarning("[LiveVR] LiveVRApp has no Tile Material; tiles may render pink on the Quest.");
+            }
+            if (glassMaterial == null)
+                Debug.LogWarning("[LiveVR] LiveVRApp has no Glass Material; the panel will be an opaque dark slab.");
+            PokeTarget.SharedMaterial = tileMaterial;
+            Look.Solid = tileMaterial;
+            if (glassMaterial != null) glassMaterial.renderQueue = GlassQueue;
+            Look.GlassMaterial = glassMaterial;
+
+            _bridge = gameObject.AddComponent<BridgeClient>();
+            _bridge.manualHost = macAddress;
+            _live = gameObject.AddComponent<LiveClient>();
+            _live.bridge = _bridge;
+            _live.SetRingSize(8, 8);
+            _live.workspace = Workspace.Id;
+            _hands = gameObject.AddComponent<IsdkHandFingertips>();
+            _hands.fastMotionMode = fastMotionMode;
+            _hands.displayRefreshHz = displayRefreshHz;
+
+            var panel = new GameObject("Clip launcher");
+            _clips = panel.AddComponent<ClipLauncherPanel>();
+            _clips.live = _live;
+            _clips.hands = _hands;
+            _clips.workspace = workspace;
+
+            if (showReadout)
+            {
+                var go = new GameObject("Latency readout");
+                go.transform.SetParent(panel.transform, false);
+                go.transform.localPosition = new Vector3(-0.2f, -0.012f, -0.215f);
+                go.transform.localRotation = Quaternion.Euler(90f, 0, 0);
+                var hud = go.AddComponent<LatencyHud>();
+                hud.bridge = _bridge;
+                hud.live = _live;
+                hud.hands = _hands;
+            }
+
+            gameObject.AddComponent<EditorPointer>();
+            Workspace.Changed += OnWorkspaceChanged;
+        }
+
+        void OnDestroy() { Workspace.Changed -= OnWorkspaceChanged; }
+
+        void OnWorkspaceChanged(WorkspaceKind kind) => _live.SetWorkspace(Workspace.Id);
+
+        void Update()
+        {
+            if (_clips != null) _clips.pressDepth = pressDepthMm / 1000f;
+            // Lets you switch workspace from the Inspector while playing, until the palm menu exists.
+            Workspace.Current = workspace;
+        }
+    }
+}

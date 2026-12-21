@@ -41,13 +41,15 @@ def main() -> None:
     ap.add_argument("--reply-port", type=int, default=9011)
     ap.add_argument("--fire", nargs=2, type=int, metavar=("COL", "ROW"), help="launch this clip after connecting")
     ap.add_argument("--seconds", type=float, default=10.0, help="how long to listen")
+    ap.add_argument("--size", type=int, default=8, help="session ring width and height (the panel uses 8)")
+    ap.add_argument("--progress", action="store_true", help="also print playing clips' loop progress")
     args = ap.parse_args()
 
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     sock.bind(("0.0.0.0", args.reply_port))
     sock.settimeout(0.05)
     dest = (args.host, args.port)
-    sock.sendto(osc.encode("/livevr/hello", args.reply_port, 4, 4), dest)
+    sock.sendto(osc.encode("/livevr/hello", args.reply_port, args.size, args.size), dest)
     if args.fire:
         sock.sendto(osc.encode("/livevr/clip/fire", *args.fire), dest)
 
@@ -75,6 +77,9 @@ def main() -> None:
         elif address == "/livevr/clip":
             print(f"clip  col {a[0]} row {a[1]}: {STATE_NAMES[a[2]]:9s} {a[3]!r} color #{a[4] & 0xFFFFFF:06X}" if a[4] >= 0
                   else f"clip  col {a[0]} row {a[1]}: {STATE_NAMES[a[2]]}")
+        elif address == "/livevr/clip/progress":
+            if args.progress:
+                print(f"progress col {a[0]} row {a[1]}: {a[2]:.2f} of {a[3]:g} beats")
         else:
             print(address, a)
     if not got_any:

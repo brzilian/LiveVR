@@ -42,6 +42,12 @@ namespace LiveVR.Interaction
         public Color baseColor = new Color(0.3f, 0.3f, 0.32f);
         [Tooltip("0..1 extra brightness for state shown by Live (e.g. a playing clip).")]
         public float lit;
+        [Tooltip("Draw the solid block. Off for outline-only tiles such as an empty clip slot.")]
+        public bool showBody = true;
+        [Tooltip("Off: ignores touches (e.g. while Live is disconnected).")]
+        public bool interactable = true;
+        [Tooltip("Hover tints the block cyan. Off for tiles that show hover another way.")]
+        public bool hoverTint = true;
 
         /// <summary>
         /// Material for every tile. Must be a URP material saved in the scene (SpikeRig sets it),
@@ -56,12 +62,29 @@ namespace LiveVR.Interaction
         public bool IsPressed { get; private set; }
         public bool IsHovered { get; private set; }
 
+        /// <summary>
+        /// An unscaled child that sits on the top surface and moves with it (lifts on hover,
+        /// sinks on press). Put icons and labels here. Local +Y faces out of the tile.
+        /// </summary>
+        public Transform Face
+        {
+            get
+            {
+                if (_face == null)
+                {
+                    _face = new GameObject("Face").transform;
+                    _face.SetParent(transform, false);
+                }
+                return _face;
+            }
+        }
+
         static readonly Color Cyan = new Color32(0x8F, 0xE3, 0xE8, 0xFF);
 
         readonly Dictionary<int, TapTracker> _tips = new Dictionary<int, TapTracker>();
         readonly List<int> _seen = new List<int>();
         bool _pointerPressed;
-        Transform _visual;
+        Transform _visual, _face;
         Renderer _renderer;
         MaterialPropertyBlock _props;
         float _flashUntil;
@@ -84,11 +107,19 @@ namespace LiveVR.Interaction
         /// <summary>Press from a non-hand source (Editor mouse, keyboard).</summary>
         public void SetPointerPressed(bool down)
         {
-            _pointerPressed = down;
+            _pointerPressed = down && interactable;
         }
+
+        /// <summary>True while the white press flash shows (80 ms after a press).</summary>
+        public bool Flashing => Time.unscaledTime < _flashUntil;
 
         void Update()
         {
+            if (!interactable)
+            {
+                _tips.Clear();
+                _pointerPressed = false;
+            }
             bool anyDown = _pointerPressed;
             bool anyHover = false;
             _seen.Clear();
@@ -96,6 +127,7 @@ namespace LiveVR.Interaction
             float now = Time.unscaledTime;
             foreach (var tip in Fingertips.Current)
             {
+                if (!interactable) break;
                 _seen.Add(tip.Id);
                 var local = transform.InverseTransformPoint(tip.Position);
                 float height = local.y - tipRadius; // finger surface above the tile surface
@@ -151,10 +183,12 @@ namespace LiveVR.Interaction
             float y = -thickness / 2f;
             Color c = baseColor * Mathf.Lerp(0.65f, 1.15f, lit);
             if (IsPressed) y -= 0.007f;
-            else if (IsHovered) { y += 0.004f; c = Color.Lerp(c, Cyan, 0.35f); }
+            else if (IsHovered) { y += 0.004f; if (hoverTint) c = Color.Lerp(c, Cyan, 0.35f); }
             if (Time.unscaledTime < _flashUntil) c = Color.Lerp(c, Color.white, 0.6f);
             c.a = 1f;
             _visual.localPosition = new Vector3(0, y, 0);
+            Face.localPosition = new Vector3(0, y + thickness / 2f + 0.0006f, 0);
+            _renderer.enabled = showBody;
             _renderer.GetPropertyBlock(_props);
             _props.SetColor("_BaseColor", c); // URP Lit
             _props.SetColor("_Color", c);     // Built-in Standard
