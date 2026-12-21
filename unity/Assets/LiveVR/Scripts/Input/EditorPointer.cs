@@ -5,13 +5,14 @@ namespace LiveVR.Input
 {
     /// <summary>
     /// Mouse and keyboard stand-in for hands, so the whole loop (pads, bridge, Live)
-    /// can be tested from the Unity Editor on the Mac. Click a pad or tile, or hold
+    /// can be tested from the Unity Editor on the Mac. Click a pad or tile, drag a fader, or hold
     /// keys 1-4 for the four pads.
     /// </summary>
     public class EditorPointer : MonoBehaviour
     {
         public NotePad[] keyPads = new NotePad[0];
         PokeTarget _held;
+        TouchSlider _slider;
 
         void Update()
         {
@@ -25,7 +26,18 @@ namespace LiveVR.Input
                 {
                     _held = hit.collider.GetComponentInParent<PokeTarget>();
                     if (_held != null) _held.SetPointerPressed(true);
+                    _slider = hit.collider.GetComponentInParent<TouchSlider>();
+                    if (_slider != null && OnSurface(cam, _slider.transform, out var start)) _slider.PointerDown(start);
                 }
+            }
+            if (_slider != null)
+            {
+                if (MouseUp())
+                {
+                    _slider.PointerUp();
+                    _slider = null;
+                }
+                else if (OnSurface(cam, _slider.transform, out var at)) _slider.PointerMove(at);
             }
             if (MouseUp() && _held != null)
             {
@@ -39,6 +51,15 @@ namespace LiveVR.Input
                 if (KeyDown(i)) keyPads[i].Target.SetPointerPressed(true);
                 if (KeyUp(i)) keyPads[i].Target.SetPointerPressed(false);
             }
+        }
+
+        /// <summary>Where the mouse points on a control's surface, also past its edges.</summary>
+        static bool OnSurface(Camera cam, Transform surface, out Vector3 point)
+        {
+            var ray = cam.ScreenPointToRay(MousePosition());
+            bool hit = new Plane(surface.up, surface.position).Raycast(ray, out float distance);
+            point = hit ? ray.GetPoint(distance) : default;
+            return hit;
         }
 
 #if ENABLE_INPUT_SYSTEM

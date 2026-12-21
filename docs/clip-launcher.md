@@ -36,7 +36,7 @@ on the **LiveVRApp** component (Perform by default; Produce also uses the smalle
 Produce tile sizes after the next Play).
 
 **Not in this panel yet:** pinch-and-swipe to scroll the ring (SES-4 asks for arrows
-*and* a gesture; arrows are here), the light-column fader under each track (Mix panel),
+*and* a gesture; arrows are here), the light-column fader under each track (see the [mixer](mixer.md)),
 track selection, spatial anchors (places are saved in the headset's tracking space,
 which holds while the Quest keeps the same boundary), the spec's fonts (it uses
 TextMeshPro's default font), and rounded panel corners.

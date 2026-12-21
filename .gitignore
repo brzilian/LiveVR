@@ -11,3 +11,5 @@ tools/csharp-check/obj/
 unity/**/*.meta
 tools/tap-sim/bin/
 tools/tap-sim/obj/
+tools/slider-check/bin/
+tools/slider-check/obj/

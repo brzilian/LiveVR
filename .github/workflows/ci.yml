@@ -17,3 +17,4 @@ jobs:
         with: { dotnet-version: "8.0.x" }
       - run: dotnet build tools/csharp-check/check.csproj
       - run: dotnet run --project tools/tap-sim check
+      - run: dotnet run --project tools/slider-check
