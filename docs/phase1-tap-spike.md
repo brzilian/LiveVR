@@ -133,3 +133,13 @@ rebuild), and once with **Predict Early** unticked (rebuild).
 Test 3 median and range, Test 4 missed and extra notes (eighths, and sixteenths if
 run), the readout's `data` rate and `Hits / early / early but shallow` counts, and
 whether any notes felt like they fired without a tap.
+
+## Results
+
+| Test | Phase 0 | Phase 1 (2026-12-21) |
+| --- | --- | --- |
+| Test 3: knock to sound, median | 115 ms (94 to 171) | **91 ms (76 to 103)**, 19 clearly paired taps of 28, at about 2 taps a second. Live's sound was about 30 dB under the knock; it was found at 300 to 1000 Hz after subtracting the knock's own sound |
+| Test 4: missed eighth notes at 120 BPM | 7 of 64 | **0 of 64** |
+| Readout | | `Fast motion request: Success`, display showed 72 Hz (the first build read the rate back before the 90 Hz request took effect; the readout now shows it live) |
+
+Simulator predicted 55 to 70 ms; the headset gives 91 ms. Next: confirm the `data` rate is about 60 Hz, then try Lead Time 60 to 70 ms while watching the "early but shallow" count.

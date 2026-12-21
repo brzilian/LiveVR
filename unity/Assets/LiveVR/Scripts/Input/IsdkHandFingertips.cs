@@ -32,8 +32,6 @@ namespace LiveVR.Input
 
         /// <summary>New hand samples per second seen by the app (right hand), or 0 before the first second.</summary>
         public float HandDataHz { get; private set; }
-        /// <summary>What the start-up requests returned, for the readout.</summary>
-        public string QuestSettings { get; private set; } = "";
 
         public bool HasHands => _left != null || _right != null;
 
@@ -50,29 +48,53 @@ namespace LiveVR.Input
             _right = rightHand as IHand;
         }
 
+        string _fmm = "", _hzAsked = "";
+        bool _hzOffered;
+        float _hzRetryAt = -1f;
+
         void Start()
         {
             if (Application.isEditor) return;
-            string fmm = "off", hz = "unchanged";
+            _fmm = "off";
             try
             {
-                if (fastMotionMode) fmm = OVRPlugin.RequestFastMotionMode(true).ToString();
+                if (fastMotionMode) _fmm = OVRPlugin.RequestFastMotionMode(true).ToString();
             }
-            catch (System.Exception e) { fmm = "failed (" + e.GetType().Name + ")"; }
-            try
-            {
-                if (displayRefreshHz > 0f)
-                {
-                    bool available = false;
-                    foreach (var f in OVRPlugin.systemDisplayFrequenciesAvailable)
-                        if (Mathf.Abs(f - displayRefreshHz) < 0.5f) available = true;
-                    if (available) OVRPlugin.systemDisplayFrequency = displayRefreshHz;
-                    hz = OVRPlugin.systemDisplayFrequency.ToString("0") + " Hz" + (available ? "" : " (" + displayRefreshHz.ToString("0") + " not offered)");
-                }
-            }
-            catch (System.Exception e) { hz = "failed (" + e.GetType().Name + ")"; }
-            QuestSettings = $"Fast motion request: {fmm}   display {hz}";
+            catch (System.Exception e) { _fmm = "failed (" + e.GetType().Name + ")"; }
+            RequestDisplayRate();
+            _hzRetryAt = Time.unscaledTime + 3f; // the change lands a few frames later; ask once more if it didn't
             Debug.Log("[LiveVR] " + QuestSettings);
+        }
+
+        void RequestDisplayRate()
+        {
+            if (displayRefreshHz <= 0f) { _hzAsked = "not changed"; return; }
+            try
+            {
+                var offered = new System.Text.StringBuilder();
+                _hzOffered = false;
+                foreach (var f in OVRPlugin.systemDisplayFrequenciesAvailable)
+                {
+                    if (Mathf.Abs(f - displayRefreshHz) < 0.5f) _hzOffered = true;
+                    offered.Append(offered.Length > 0 ? "/" : "").Append(f.ToString("0"));
+                }
+                if (_hzOffered) OVRPlugin.systemDisplayFrequency = displayRefreshHz;
+                _hzAsked = "asked " + displayRefreshHz.ToString("0") + (_hzOffered ? "" : ", not offered: " + offered);
+            }
+            catch (System.Exception e) { _hzAsked = "request failed (" + e.GetType().Name + ")"; }
+        }
+
+        /// <summary>Fast Motion Mode answer and the display rate right now (read live: a rate change lands a few frames after the request).</summary>
+        public string QuestSettings
+        {
+            get
+            {
+                if (_fmm.Length == 0) return "";
+                string now;
+                try { now = OVRPlugin.systemDisplayFrequency.ToString("0"); }
+                catch (System.Exception) { now = "?"; }
+                return $"Fast motion request: {_fmm}   display {now} Hz ({_hzAsked})";
+            }
         }
 
         void Update()
@@ -85,6 +107,11 @@ namespace LiveVR.Input
             ReportTip(_left, 0);
             ReportTip(_right, 1);
             MeasureRate();
+            if (_hzRetryAt > 0f && Time.unscaledTime >= _hzRetryAt)
+            {
+                _hzRetryAt = -1f;
+                if (_hzOffered && Mathf.Abs(OVRPlugin.systemDisplayFrequency - displayRefreshHz) > 0.5f) RequestDisplayRate();
+            }
         }
 
         void MeasureRate()
