@@ -1,0 +1,135 @@
+# Phase 1 spike: faster taps, fewer misses
+
+Phase 0 left two problems (see [the latency plan](phase0-latency-plan.md#results)):
+
+- **About 115 ms from finger to sound** (Test 3). Press depth 0 didn't change it, so
+  about 106 ms of it is hand tracking: the app sees the fingertip late.
+- **About 11% of fast taps missed** (Test 4: 7 of 64 eighth notes at 120 BPM).
+
+This spike attacks both, and everything is tunable in the Inspector.
+
+## What changed
+
+| Change | Where | What it does |
+| --- | --- | --- |
+| **Early firing from fingertip speed** | `TapDetector.cs` (`TapTracker`), used by `PokeTarget` | While the fingertip is within 20 mm of a pad and moving down, the app extrapolates where it will be 40 ms from now (plus however stale the latest hand sample already is). If that point is at the press depth, the note fires now. |
+| **Re-arm from the lowest point** | same | After a hit, the next tap counts once the fingertip rises 5 mm from the lowest point it reached. Before, it had to come back above the pad surface. Tracking smooths fast taps, so the tracked finger often never got back up, and the next tap was lost. |
+| **No double hits from jitter** | same | 5 mm of travel both ways, plus at least 60 ms between hits from one finger (16th notes at 120 BPM are 125 ms apart). |
+| **Fast Motion Mode** (high-frequency hand tracking) | `IsdkHandFingertips.cs` | Asks the Quest for about 60 Hz hand tracking instead of 30, with `OVRPlugin.RequestFastMotionMode`. It is only a hint; the project setting below makes it stick. |
+| **90 Hz display** | same | Requests a 90 Hz refresh (Quest 3 runs 72 by default), so the app checks the hands more often. |
+| **Readout** | `LatencyHud.cs` | New lines: hand data rate (`data NN Hz`), what the Quest answered to the two requests, and counts of hits, early hits and "early but shallow" hits (fired early, but the fingertip then stayed 8 mm or more above the pad: probably a note you didn't mean). |
+
+Clip tiles stay on contact-only firing: a wrong clip launch is worse than a late one.
+
+### The settings (SpikeRig, in the Inspector)
+
+| Setting | Default | Turn it up | Turn it down |
+| --- | --- | --- | --- |
+| Predict Early | on | | off = Phase 1 re-arm only, for comparing |
+| Lead Time Ms | 40 | earlier notes, more false ones when a finger stops just above a pad | later notes, fewer false ones |
+| Min Speed | 0.1 m/s | only fast strokes fire early | slow, gentle presses also fire early |
+| Predict Window Mm | 20 | prediction starts higher above the pad | prediction only near the surface |
+| Rearm Mm | 5 | safer against jitter double hits | catches smaller, faster taps |
+| Retrigger Ms | 60 | | |
+| Fast Motion Mode | on | | |
+| Display Refresh Hz | 90 | 120 is allowed on Quest 3 (more battery) | 0 = leave it alone |
+
+The tap settings apply while the app runs, so with Quest Link you can tune them live
+in the Editor. Hand tracking settings apply at start.
+
+## What the simulator says
+
+`tools/tap-sim` runs the real `TapTracker` against made-up finger motion seen through a
+delayed, smoothed, noisy hand tracker, calibrated so that contact firing lands near
+Test 3's number. Run it with `dotnet run --project tools/tap-sim`. It is a model, not
+the headset: trust the comparisons more than the absolute numbers.
+
+| Hand tracking | Detector | 8ths, 3 cm lift | 16ths, 1 cm lift | False notes when a fast finger stops 10 mm above a pad |
+| --- | --- | --- | --- | --- |
+| 30 Hz | Phase 0 | 122 ms, 5% missed | 112 ms, 12% missed | 0% |
+| 30 Hz | **this spike** | **72 ms, 0% missed** | **90 ms, 0% missed** | 27% |
+| 60 Hz | Phase 0 | 99 ms, 0% missed | 99 ms, 0% missed | 0% |
+| 60 Hz | **this spike** | **55 ms, 0% missed** | **74 ms, 0.3% missed** | 52% |
+
+The cost is the last column: a finger that swoops down fast and stops about a
+centimeter above a pad can still fire, because with ~100 ms of tracking lag that looks
+exactly like a tap until it's too late. Stopping 2 cm above didn't fire in the model.
+If it happens a lot in practice, lower **Lead Time Ms** (20 ms gave 0 to 1% false notes
+and still cut 20 to 35 ms).
+
+## Turn on high-frequency hand tracking in the project (once)
+
+1. In the Hierarchy, select the camera rig (the **Camera Rig** building block or
+   **OVRCameraRig**) and find its **OVR Manager** component.
+2. Under **Quest Features** (General tab), set **Hand Tracking Frequency** to **High**.
+   (Meta's docs say High and Max behave the same.)
+3. Save the scene.
+
+Meta notes that Fast Motion Mode can add a little jitter and tracks worse in dim
+light, because the cameras use shorter exposures. Keep the room lit for the tests.
+
+**A/B without rebuilding:** on the headset, **Settings > System > Advanced > Developer**,
+turn on **Enable custom setting**, then set **Hand Tracking Frequency Override** to
+**High** (forces it on), **Low** (forces it off) or **None** (the app decides). The
+readout's `data NN Hz` should move between about 30 and about 60. If it shows the
+display rate (72 or 90) instead, the SDK is interpolating poses every frame; the
+setting still works, the readout just can't see it.
+
+## Retest
+
+### 1. Update the scripts (Mac, zsh)
+
+After the pull request is merged, on GitHub open the repo and choose
+**Code > Download ZIP**. Then in Terminal, with your Unity project's folder in place
+of the example path:
+
+```zsh
+cd ~/Downloads
+rm -rf LiveVR-main && unzip -q LiveVR-main.zip
+UNITY_PROJECT=~/Unity/LiveVRQuest   # change to your project folder
+cp -R LiveVR-main/unity/Assets/LiveVR/ "$UNITY_PROJECT/Assets/LiveVR/"
+```
+
+`cp -R` overwrites the scripts but keeps Unity's `.meta` files, so the SpikeRig
+component in your scene stays connected. (If the ZIP unzipped to a different folder
+name, use that name.)
+
+### 2. Build
+
+1. Switch to Unity and wait for it to compile. The Console should have no red errors.
+2. Select **LiveVR** and check SpikeRig: **Press Depth Mm** 0 for the desk tests,
+   and the new **Tap detection** and **Hand tracking** sections at their defaults.
+3. Set **Hand Tracking Frequency** to **High** (above), save the scene.
+4. **File > Build Profiles > Build And Run**.
+5. In the headset, check the readout: `data` near 60 Hz, a line starting
+   `Fast motion request: Success`, and `display 90 Hz`.
+
+### 3. Test 3 again (finger to sound)
+
+Same as [Test 3](phase0-latency-plan.md#test-3-acoustic-end-to-end-includes-hand-tracking-10-minutes):
+pads on the desk with the left-hand pinch, phone recording, 20 to 30 firm taps about
+once a second, measure knock to sound in Audacity. Note the readout's `Hits`, `early`
+and `early but shallow` counts afterwards.
+
+Expect the median to drop from 115 ms. The model says around 70 ms at 30 Hz and 55 ms at
+60 Hz, but the real number is what we need. If the sound now comes **before** the
+knock on some taps, lead time is too long; that's useful to know too.
+
+### 4. Test 4 again (fast taps)
+
+Same as [Test 4](phase0-latency-plan.md#test-4-fast-taps-and-misses-nfr-4-5-minutes):
+Live at 120 BPM, metronome on, record 8 bars of eighth notes (64 taps), count notes.
+If eighths are clean, repeat with sixteenths (128 taps in 8 bars). Count extra notes as
+well as missing ones.
+
+### 5. Optional: split the gains
+
+To see how much came from prediction and how much from Fast Motion Mode, repeat
+Test 3 with the headset's **Hand Tracking Frequency Override** set to **Low** (no
+rebuild), and once with **Predict Early** unticked (rebuild).
+
+### What to send back
+
+Test 3 median and range, Test 4 missed and extra notes (eighths, and sixteenths if
+run), the readout's `data` rate and `Hits / early / early but shallow` counts, and
+whether any notes felt like they fired without a tap.

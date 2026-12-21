@@ -16,7 +16,8 @@ namespace UnityEngine {
   public struct Vector3 { public float x,y,z; public Vector3(float x,float y,float z){this.x=x;this.y=y;this.z=z;} public static Vector3 up, forward, zero;
     public float sqrMagnitude=>0; public Vector3 normalized=>this; public void Normalize(){}
     public static Vector3 operator+(Vector3 a,Vector3 b)=>a; public static Vector3 operator-(Vector3 a,Vector3 b)=>a; public static Vector3 operator*(Vector3 a,float b)=>a; public static Vector3 operator*(float b,Vector3 a)=>a;
-    public static Vector3 ProjectOnPlane(Vector3 a, Vector3 n)=>a; }
+    public static Vector3 ProjectOnPlane(Vector3 a, Vector3 n)=>a;
+    public static bool operator==(Vector3 a,Vector3 b)=>true; public static bool operator!=(Vector3 a,Vector3 b)=>false; public override bool Equals(object o)=>false; public override int GetHashCode()=>0; }
   public struct Quaternion { public static Quaternion Euler(float x,float y,float z)=>default; public static Quaternion LookRotation(Vector3 f, Vector3 u)=>default; public static Quaternion operator*(Quaternion a,Quaternion b)=>a; }
   public struct Color { public float r,g,b,a; public Color(float r,float g,float b){this.r=r;this.g=g;this.b=b;a=1;} public static Color white;
     public static Color operator*(Color c,float f)=>c; public static Color Lerp(Color a,Color b,float t)=>a; public static implicit operator Color(Color32 c)=>default; }
@@ -63,4 +64,11 @@ namespace TMPro {
 namespace UnityEditor {
   public static class AssetDatabase { public static T LoadAssetAtPath<T>(string p) where T : UnityEngine.Object => null; }
   public static class EditorUtility { public static void SetDirty(UnityEngine.Object o){} }
+}
+// Meta XR Core SDK (global namespace).
+public static class OVRPlugin {
+  public enum Result { Success = 0, Failure = -1000 }
+  public static Result RequestFastMotionMode(bool enable) => Result.Success;
+  public static float systemDisplayFrequency { get; set; }
+  public static float[] systemDisplayFrequenciesAvailable => new float[0];
 }

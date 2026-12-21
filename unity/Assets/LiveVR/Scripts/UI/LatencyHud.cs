@@ -65,7 +65,14 @@ namespace LiveVR.UI
                    .Append((bridge.Clock.BestRttMicros / 2000.0).ToString("0.0")).Append(" ms").AppendLine();
             }
 
-            if (hands != null) _sb.AppendLine(hands.Status);
+            if (hands != null)
+            {
+                _sb.AppendLine(hands.Status);
+                if (hands.QuestSettings.Length > 0) _sb.AppendLine(hands.QuestSettings);
+            }
+            _sb.Append("Hits ").Append(Interaction.PokeTarget.PressCount)
+               .Append("   early ").Append(Interaction.PokeTarget.PredictedCount)
+               .Append("   early but shallow ").Append(Interaction.PokeTarget.ShallowCount).AppendLine();
 
             if (live != null)
             {
