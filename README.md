@@ -3,9 +3,8 @@
 A Meta Quest 3 mixed reality controller for Ableton Live 12 on a Mac: hand-tracked
 pads, clip tiles and dials floating in your room, over home Wi-Fi.
 
-This repository is at **Phase 0, the technical spike**. Its job is to answer one
-question before the real app is built: *can a pad tap reach Live in under 20 ms
-(median) over Wi-Fi?*
+Phase 0 (the latency spike) and the Phase 1 tap spike are done. Phase 1 is now
+building the MVP panels; the first is the [clip launcher](docs/clip-launcher.md).
 
 ## How it fits together
 
@@ -36,10 +35,10 @@ question before the real app is built: *can a pad tap reach Live in under 20 ms
 | Folder | What it is |
 | --- | --- |
 | [`bridge/`](bridge/) | Mac bridge app: UDP notes to IAC MIDI, discovery, clock pings, stuck-note protection, CSV latency log |
-| [`remote_script/LiveVR/`](remote_script/LiveVR/) | Live 12 Remote Script stub: OSC in and out, clip state, tempo, clip launch |
-| [`unity/Assets/LiveVR/`](unity/Assets/LiveVR/) | Unity scripts: four hand-tracked drum pads, a 4x4 clip window and a latency readout, built at runtime by one `SpikeRig` component |
+| [`remote_script/LiveVR/`](remote_script/LiveVR/) | Live 12 Remote Script: OSC in and out, the 8x8 session ring (clips, tracks, scenes, loop progress), launch and stop, ring banking, Perform edit lock |
+| [`unity/Assets/LiveVR/`](unity/Assets/LiveVR/) | Unity scripts. `LiveVRApp` runs the app (clip launcher panel for now); `SpikeRig` is the Phase 0 test rig with four drum pads, a 4x4 clip window and a latency readout |
 | [`tools/`](tools/) | `fake_headset.py` (test without the Quest), `osc_probe.py` (test the Remote Script), `analyze_latency.py` (gate verdict from a log), a compile check for the Unity scripts, `tap-sim` (tap detection simulator) |
-| [`docs/`](docs/) | [Setup and test steps](docs/setup.md), [latency measurement plan](docs/phase0-latency-plan.md), [Phase 1 tap spike and retest steps](docs/phase1-tap-spike.md) |
+| [`docs/`](docs/) | [Setup and test steps](docs/setup.md), [latency measurement plan](docs/phase0-latency-plan.md), [Phase 1 tap spike and retest steps](docs/phase1-tap-spike.md), [clip launcher panel](docs/clip-launcher.md) |
 
 ## Quick start
 

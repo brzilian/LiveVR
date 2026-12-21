@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Net;
 using UnityEngine;
 
@@ -6,53 +7,107 @@ namespace LiveVR.Net
 {
     /// <summary>
     /// OSC link to the LiveVR Remote Script inside Live: commands out, set state in.
-    /// Uses the Mac address the BridgeClient found.
+    /// Uses the Mac address the BridgeClient found. Keeps a mirror of the session ring
+    /// (tracks, scenes and clip slots in view) so panels never wait on the network to draw.
     /// </summary>
     public class LiveClient : MonoBehaviour
     {
         public BridgeClient bridge;
         public int replyPort = 9011;
+        [Tooltip("Session ring size. Change it with SetRingSize before the first frame.")]
         public int width = 4, height = 4;
 
         public enum ClipState { Empty = 0, Stopped = 1, Queued = 2, Playing = 3, Recording = 4 }
+        public enum TrackStop { Idle = 0, Playing = 1, Stopping = 2 }
 
         public struct ClipInfo
         {
             public ClipState State;
             public string Name;
             public int Rgb; // -1 when there is no clip
+            /// <summary>0..1 through the loop when the update arrived, and when that was.</summary>
+            public float Progress, ProgressAt;
+            public float LoopBeats;
+        }
+
+        public struct TrackInfo
+        {
+            public string Name;
+            public int Rgb;      // -1: no track in this column
+            public int Arm;      // 1 armed, 0 not, -1 can't be armed
+            public TrackStop Stop;
+            public bool Exists => Rgb >= 0 || !string.IsNullOrEmpty(Name);
+        }
+
+        public struct SceneInfo
+        {
+            public string Name;
+            public int Rgb;      // -1: uncolored
+            public bool Exists;
+            public bool Queued;
         }
 
         public bool Connected => Time.unscaledTime - _lastMessage < 3f;
-        public float Tempo { get; private set; }
+        public float Tempo { get; private set; } = 120f;
         public bool IsPlaying { get; private set; }
         public int Beat { get; private set; } = -1;
         public float LastBeatAt { get; private set; } = -100f;
         public LatencyStats ControlRoundTrip { get; } = new LatencyStats(100);
 
+        public int TrackOffset { get; private set; }
+        public int SceneOffset { get; private set; }
+        public int TrackCount { get; private set; }
+        public int SceneCount { get; private set; }
+
+        public TrackInfo[] Tracks { get; private set; }
+        public SceneInfo[] Scenes { get; private set; }
+        public ClipInfo[,] Clips { get; private set; }
+
+        // Older readers (the Phase 0 SpikeRig HUD and tiles).
         public string[] TrackNames { get; private set; }
         public int[] TrackColors { get; private set; }
-        public ClipInfo[,] Clips { get; private set; }
 
         /// <summary>(column, row) of a clip slot whose state changed.</summary>
         public event Action<int, int> ClipChanged;
+        /// <summary>The ring moved or the set's size changed.</summary>
+        public event Action RingChanged;
+
+        /// <summary>The workspace name sent to the script ("perform" or "produce"), which locks editing in Perform.</summary>
+        public string workspace = "perform";
 
         UdpEndpoint _udp;
         float _lastMessage = -100f, _nextHello, _nextPing;
+        bool _wasConnected;
         int _pingSeq;
-        readonly System.Collections.Generic.Dictionary<int, long> _pings = new System.Collections.Generic.Dictionary<int, long>();
+        readonly Dictionary<int, long> _pings = new Dictionary<int, long>();
 
-        void Awake()
+        void Awake() { Allocate(); }
+
+        /// <summary>Sets the session ring size (e.g. 8 x 8) and asks the script for a fresh copy.</summary>
+        public void SetRingSize(int w, int h)
         {
+            width = Mathf.Clamp(w, 1, 16);
+            height = Mathf.Clamp(h, 1, 16);
+            Allocate();
+            _lastMessage = -100f; // say hello again with the new size
+            _nextHello = 0f;
+        }
+
+        void Allocate()
+        {
+            Tracks = new TrackInfo[width];
+            Scenes = new SceneInfo[height];
             TrackNames = new string[width];
             TrackColors = new int[width];
             Clips = new ClipInfo[width, height];
             for (int c = 0; c < width; c++)
             {
+                Tracks[c] = new TrackInfo { Name = "", Rgb = -1, Arm = -1 };
                 TrackNames[c] = "";
                 TrackColors[c] = -1;
                 for (int r = 0; r < height; r++) Clips[c, r] = new ClipInfo { State = ClipState.Empty, Name = "", Rgb = -1 };
             }
+            for (int r = 0; r < height; r++) Scenes[r] = new SceneInfo { Name = "", Rgb = -1 };
         }
 
         void OnEnable() { _udp = new UdpEndpoint(replyPort); }
@@ -74,8 +129,48 @@ namespace LiveVR.Net
 
         public void FireClip(int col, int row) => Send("/livevr/clip/fire", col, row);
         public void StopTrack(int col) => Send("/livevr/track/stop", col);
+        public void FireScene(int row) => Send("/livevr/scene/fire", row);
+        public void StopAllClips() => Send("/livevr/stop_all");
+        /// <summary>Moves the session ring; Live keeps it inside the set.</summary>
+        public void MoveRing(int dTracks, int dScenes) => Send("/livevr/ring/move", dTracks, dScenes);
         public void Play() => Send("/livevr/transport/play");
         public void Stop() => Send("/livevr/transport/stop");
+
+        public void SetWorkspace(string name)
+        {
+            workspace = name;
+            Send("/livevr/workspace", name);
+        }
+
+        public bool CanMove(int dTracks, int dScenes)
+        {
+            if (dTracks < 0 && TrackOffset <= 0) return false;
+            if (dTracks > 0 && TrackOffset + width >= TrackCount) return false;
+            if (dScenes < 0 && SceneOffset <= 0) return false;
+            if (dScenes > 0 && SceneOffset + height >= SceneCount) return false;
+            return dTracks != 0 || dScenes != 0;
+        }
+
+        /// <summary>
+        /// How far a playing clip is through its loop now, 0..1. Live reports it about 10 times
+        /// a second; in between this runs it forward from the tempo so the ring fills smoothly.
+        /// </summary>
+        public float ClipProgressNow(int col, int row)
+        {
+            var c = Clips[col, row];
+            if (c.State != ClipState.Playing && c.State != ClipState.Recording) return 0f;
+            if (c.LoopBeats <= 0f) return c.Progress;
+            float beats = (Time.unscaledTime - c.ProgressAt) * Tempo / 60f;
+            return Mathf.Repeat(c.Progress + beats / c.LoopBeats, 1f);
+        }
+
+        /// <summary>0..1 through the current beat, from Live's beat messages and the tempo; -1 when stopped.</summary>
+        public float BeatPhase()
+        {
+            if (!IsPlaying || Beat < 0) return -1f;
+            float p = (Time.unscaledTime - LastBeatAt) * Tempo / 60f;
+            return p > 1.5f ? -1f : Mathf.Repeat(p, 1f);
+        }
 
         void Update()
         {
@@ -90,9 +185,13 @@ namespace LiveVR.Net
                 }
             }
 
+            bool connected = Connected;
+            if (connected && !_wasConnected) Send("/livevr/workspace", workspace);
+            _wasConnected = connected;
+
             if (Target == null) return;
             // Say hello until the script answers, and again if it goes quiet (e.g. Live restarted).
-            if (!Connected && now >= _nextHello)
+            if (!connected && now >= _nextHello)
             {
                 _nextHello = now + 2f;
                 Send("/livevr/hello", replyPort, width, height);
@@ -106,7 +205,7 @@ namespace LiveVR.Net
             }
         }
 
-        void Handle(string address, System.Collections.Generic.List<object> a, long receivedMicros)
+        void Handle(string address, List<object> a, long receivedMicros)
         {
             switch (address)
             {
@@ -124,26 +223,72 @@ namespace LiveVR.Net
                         ControlRoundTrip.Add((receivedMicros - sent) / 1000.0);
                     }
                     break;
+                case "/livevr/ring":
+                    // width height track_offset scene_offset num_tracks num_scenes
+                    TrackOffset = Osc.Int(a, 2);
+                    SceneOffset = Osc.Int(a, 3);
+                    TrackCount = Osc.Int(a, 4);
+                    SceneCount = Osc.Int(a, 5);
+                    RingChanged?.Invoke();
+                    break;
                 case "/livevr/track":
                 {
                     int c = Osc.Int(a, 0);
                     if (c < 0 || c >= width) break;
-                    TrackNames[c] = Osc.Str(a, 1);
-                    TrackColors[c] = Osc.Int(a, 2, -1);
+                    Tracks[c] = new TrackInfo
+                    {
+                        Name = Osc.Str(a, 1),
+                        Rgb = Osc.Int(a, 2, -1),
+                        Arm = Osc.Int(a, 3, -1),
+                        Stop = (TrackStop)Mathf.Clamp(Osc.Int(a, 4), 0, 2),
+                    };
+                    TrackNames[c] = Tracks[c].Name;
+                    TrackColors[c] = Tracks[c].Rgb;
                     for (int r = 0; r < height; r++) ClipChanged?.Invoke(c, r);
+                    break;
+                }
+                case "/livevr/scene":
+                {
+                    int r = Osc.Int(a, 0);
+                    if (r < 0 || r >= height) break;
+                    int state = Osc.Int(a, 3, -1);
+                    Scenes[r] = new SceneInfo
+                    {
+                        Name = Osc.Str(a, 1),
+                        Rgb = Osc.Int(a, 2, -1),
+                        Exists = state >= 0,
+                        Queued = state == 1,
+                    };
                     break;
                 }
                 case "/livevr/clip":
                 {
                     int c = Osc.Int(a, 0), r = Osc.Int(a, 1);
                     if (c < 0 || c >= width || r < 0 || r >= height) break;
+                    var old = Clips[c, r];
+                    var state = (ClipState)Mathf.Clamp(Osc.Int(a, 2), 0, 4);
+                    bool keepProgress = state == ClipState.Playing && old.State == ClipState.Playing;
                     Clips[c, r] = new ClipInfo
                     {
-                        State = (ClipState)Mathf.Clamp(Osc.Int(a, 2), 0, 4),
+                        State = state,
                         Name = Osc.Str(a, 3),
                         Rgb = Osc.Int(a, 4, -1),
+                        Progress = keepProgress ? old.Progress : 0f,
+                        ProgressAt = keepProgress ? old.ProgressAt : Time.unscaledTime,
+                        LoopBeats = keepProgress ? old.LoopBeats : 0f,
                     };
                     ClipChanged?.Invoke(c, r);
+                    break;
+                }
+                case "/livevr/clip/progress":
+                {
+                    int c = Osc.Int(a, 0), r = Osc.Int(a, 1);
+                    if (c < 0 || c >= width || r < 0 || r >= height) break;
+                    var info = Clips[c, r];
+                    info.Progress = Osc.Float(a, 2);
+                    info.LoopBeats = Osc.Float(a, 3);
+                    info.ProgressAt = Time.unscaledTime;
+                    Clips[c, r] = info;
                     break;
                 }
             }
