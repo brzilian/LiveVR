@@ -125,7 +125,7 @@ Fill in one row per run. Wi-Fi band and router model help when comparing later.
 | Live buffer size and Overall Latency (leg C) | Overall Latency 4.44 ms (buffer size not recorded) |
 | Test 3: knock-to-sound gap (A + B + C) | Take 1 (2026-12-20): median 115 ms, range 105 to 121 ms, 16 taps. Take 2: not usable, Live's sound was too quiet under the knock's decay to pair reliably. Take 3 (2026-12-21, Press Depth Mm 0): median 115 ms, p95 138 ms, range 94 to 171 ms, 32 of 35 taps paired (3 knocks had no clear Live sound after them) |
 | Estimated hand tracking and detection lag (leg A) | About 106 ms: 115 ms minus 4.5 ms (leg B) minus 4.4 ms (leg C) |
-| Test 4: missed pokes at 4 taps/s and 8 taps/s | |
+| Test 4: missed pokes at 4 taps/s and 8 taps/s | 7 of 64 at 4 taps/s (about 11%), assumed eighth notes; 8 taps/s not run |
 | Test 5: control round trip median | |
 
 **Verdict (first run, 2026-12-20):** the Phase 0 gate passes. Press to MIDI over 387
@@ -156,4 +156,8 @@ tracking itself, between the finger moving and the app seeing it. Cause 2 above 
 what Phase 1 has to attack, and firing early from fingertip speed (predicting the
 contact) is the most promising fix, since it doesn't wait for tracking to catch up.
 
-Missed pokes (Test 4) are still to measure.
+**Test 4 (2026-12-21):** 7 missed pokes out of 64 taps (assumed the eighth-note run at
+4 taps a second), so about 1 tap in 9 is lost. That is too many for drumming. Likely
+causes are the press needing the fingertip to go past the release depth before the
+next tap can arm, and hand tracking smoothing out short fast taps. Phase 1 should try
+a velocity-based trigger and a shorter re-arm, then repeat this test.
