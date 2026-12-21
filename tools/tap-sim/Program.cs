@@ -158,7 +158,7 @@ static class Program
     static TapSettings Defaults() => new TapSettings
     {
         // Same as SpikeRig's Inspector defaults with Press Depth Mm 0 (the desk test).
-        pressDepth = 0f, predict = true, leadTime = 0.04f, minSpeed = 0.1f, speedSmoothing = 1f,
+        pressDepth = 0f, predict = true, leadTime = 0.065f, minSpeed = 0.1f, speedSmoothing = 1f,
         predictWindow = 0.02f, rearmDistance = 0.005f, retriggerTime = 0.06f,
     };
 
@@ -185,7 +185,8 @@ static class Program
             ("Phase 0 (depth 0)", () => new OldDetector(0f)),
             ("contact + re-arm", () => { var s = Defaults(); s.predict = false; return new NewDetector(s); }),
             ("predict 20 ms", () => { var s = Defaults(); s.leadTime = 0.02f; return new NewDetector(s); }),
-            ("predict 40 ms (default)", () => new NewDetector(Defaults())),
+            ("predict 40 ms", () => { var s = Defaults(); s.leadTime = 0.04f; return new NewDetector(s); }),
+            ("predict 65 ms (default)", () => new NewDetector(Defaults())),
             ("predict 80 ms", () => { var s = Defaults(); s.leadTime = 0.08f; return new NewDetector(s); }),
         };
 

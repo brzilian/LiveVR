@@ -34,7 +34,7 @@ namespace LiveVR
         [Tooltip("Fire the note early, from how fast the fingertip is moving toward the pad, to hide hand tracking lag.")]
         public bool predictEarly = true;
         [Tooltip("How far ahead to predict the fingertip, ms. More = earlier notes, but more notes from fingers that stop just above a pad.")]
-        [Range(0f, 120f)] public float leadTimeMs = 40f;
+        [Range(0f, 120f)] public float leadTimeMs = 65f;
         [Tooltip("Slowest downward fingertip speed that may fire early, m/s.")]
         [Range(0.05f, 2f)] public float minSpeed = 0.1f;
         [Tooltip("Early firing only happens this close above the pad, mm.")]
