@@ -71,8 +71,14 @@ static class Program
     {
         readonly TapTracker _t = new TapTracker();
         readonly TapSettings _s;
+        public static readonly List<double> Gains = new List<double>();
         public NewDetector(TapSettings s) { _s = s; }
-        public bool Step(float time, float height) => _t.Step(time, height, true, true, _s) == TapEvent.Press;
+        public bool Step(float time, float height)
+        {
+            bool press = _t.Step(time, height, true, true, _s) == TapEvent.Press;
+            if (_t.TakeEarlyGain(out float g)) Gains.Add(g * 1000);
+            return press;
+        }
     }
 
     /// <summary>The Phase 0 PokeTarget logic, for comparison.</summary>
@@ -217,13 +223,15 @@ static class Program
             {
                 foreach (var sc in scenarios)
                 {
+                    NewDetector.Gains.Clear();
                     var all = new List<double>(); int missed = 0, extra = 0, total = 0;
                     for (int seed = 1; seed <= Seeds; seed++)
                     {
                         var r = Run(sc, tr, d.Make, seed);
                         all.AddRange(r.Latencies); missed += r.Missed; extra += r.Extra; total += sc.Impacts.Count;
                     }
-                    Console.WriteLine($"{d.Name,-24} {sc.Name,-28} {Pct(all, .5),5:0} ms {Pct(all, .95),4:0} ms {100.0 * missed / total,6:0.0}% {extra,6}");
+                    string gain = NewDetector.Gains.Count > 0 ? $"   readout 'fired before contact' median {Pct(NewDetector.Gains, .5):0} ms" : "";
+                    Console.WriteLine($"{d.Name,-24} {sc.Name,-28} {Pct(all, .5),5:0} ms {Pct(all, .95),4:0} ms {100.0 * missed / total,6:0.0}% {extra,6}{gain}");
                     if (check && d.Name.EndsWith("(default)") && sc.Name.StartsWith("8ths") && missed * 50 > total)
                     {
                         Console.WriteLine("  CHECK FAILED: default settings miss more than 2% of eighth notes");

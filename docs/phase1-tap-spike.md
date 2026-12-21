@@ -158,5 +158,23 @@ Readout: `Fast motion request: Success`. The display showed 72 Hz because the fi
 build read the rate back before the 90 Hz request took effect; `data 90 Hz` shows the
 display really ran at 90. The readout now shows the rate live.
 
-Next: measure in the app how many milliseconds each early hit actually fires before
-contact, so the gain can be seen without a recording.
+## Reading the "fired before tracked contact" line
+
+Added after the Lead Time 65 run, so prediction can be tuned on the headset without a
+recording. The readout line looks like:
+
+`Fired before tracked contact  last 31.0  median 28.0 ms   n=24   finger speed at hit 0.42 m/s`
+
+- **median ... ms**: for early hits, how long the note fired before the tracked
+  fingertip reached the pad. This is the time prediction saves; the rest of the delay is
+  hand tracking itself. The simulator expects about 30 to 55 ms at Lead Time 40.
+- **n**: early hits that later reached the pad in tracking. If it stays far below the
+  `early` count on the line above, the tracked finger often stops above the pad (tipRadius or
+  pad height off by a few mm), so contact firing alone would miss those taps.
+- **finger speed at hit**: tracked downward speed when the note fired. Real desk taps are
+  about 0.5 to 1 m/s. If this reads far lower, tracking smooths the stroke, and longer lead
+  time can't help much; that would point at the hand data itself.
+
+How to use it: tap 20 times, read the line, change **Lead Time Ms** (it applies while
+playing, so no rebuild is needed when using Quest Link), and repeat. Keep "early but shallow"
+near 0.

@@ -34,6 +34,11 @@ namespace LiveVR.Interaction
         /// <summary>A predicted press whose fingertip then stayed this far above the surface counts as shallow (maybe a false note), meters.</summary>
         public const float ShallowLimit = 0.008f;
 
+        /// <summary>Recent early hits: how many ms each fired before the tracked finger reached the pad.</summary>
+        public static readonly RecentStats EarlyByMs = new RecentStats(40);
+        /// <summary>Recent hits: tracked downward fingertip speed when the note fired, m/s.</summary>
+        public static readonly RecentStats SpeedAtHit = new RecentStats(40);
+
         public Color baseColor = new Color(0.3f, 0.3f, 0.32f);
         [Tooltip("0..1 extra brightness for state shown by Live (e.g. a playing clip).")]
         public float lit;
@@ -105,9 +110,11 @@ namespace LiveVR.Interaction
                 {
                     PressCount++;
                     if (tracker.LastPressPredicted) PredictedCount++;
+                    SpeedAtHit.Add(tracker.LastPressSpeed);
                 }
                 else if (ev == TapEvent.Release && tracker.LastPressPredicted && tracker.LastPressLowest > ShallowLimit)
                     ShallowCount++;
+                if (tracker.TakeEarlyGain(out float early)) EarlyByMs.Add(early * 1000f);
                 anyDown |= tracker.State == TapTracker.Phase.Down;
                 anyHover |= tracker.State == TapTracker.Phase.Armed && height > 0f;
             }

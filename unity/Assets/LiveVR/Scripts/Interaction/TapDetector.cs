@@ -58,7 +58,24 @@ namespace LiveVR.Interaction
         /// <summary>Lowest height reached during the last finished press, meters. Above the surface means the finger may never have touched.</summary>
         public float LastPressLowest { get; private set; }
 
+        /// <summary>Downward speed when the last press fired, m/s (positive = down).</summary>
+        public float LastPressSpeed { get; private set; }
+
         float _height = float.NaN;
+        float _awaitContactSince = -1f; // time of a predicted press still waiting for the tracked finger to reach the press depth
+        float _gain = float.NaN;
+
+        /// <summary>
+        /// After a predicted press, once the tracked fingertip actually reaches the press depth:
+        /// how long before that the note fired, in seconds. Returns true once per press.
+        /// </summary>
+        public bool TakeEarlyGain(out float seconds)
+        {
+            seconds = _gain;
+            if (float.IsNaN(_gain)) return false;
+            _gain = float.NaN;
+            return true;
+        }
         float _sampleTime;
         float _extreme;          // highest point while armed, lowest while down
         float _lastPressAt = float.NegativeInfinity;
@@ -124,6 +141,8 @@ namespace LiveVR.Interaction
                         _extreme = height;
                         _lastPressAt = time;
                         LastPressPredicted = !contact;
+                        LastPressSpeed = -Speed;
+                        _awaitContactSince = contact ? -1f : time;
                         return TapEvent.Press;
                     }
                     return TapEvent.None;
@@ -131,9 +150,15 @@ namespace LiveVR.Interaction
 
                 case Phase.Down:
                     if (height < _extreme) _extreme = height;
+                    if (_awaitContactSince >= 0f && height <= -s.pressDepth)
+                    {
+                        _gain = time - _awaitContactSince;
+                        _awaitContactSince = -1f;
+                    }
                     if (!wide || height > s.hoverDistance)
                     {
                         LastPressLowest = _extreme;
+                        _awaitContactSince = -1f;
                         State = Phase.Away;
                         return TapEvent.Release;
                     }
@@ -141,6 +166,7 @@ namespace LiveVR.Interaction
                     if (height - _extreme >= s.rearmDistance)
                     {
                         LastPressLowest = _extreme;
+                        _awaitContactSince = -1f;
                         State = Phase.Armed;
                         _extreme = height;
                         return TapEvent.Release;

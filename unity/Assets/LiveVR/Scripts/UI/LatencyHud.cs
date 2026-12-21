@@ -73,6 +73,11 @@ namespace LiveVR.UI
             _sb.Append("Hits ").Append(Interaction.PokeTarget.PressCount)
                .Append("   early ").Append(Interaction.PokeTarget.PredictedCount)
                .Append("   early but shallow ").Append(Interaction.PokeTarget.ShallowCount).AppendLine();
+            var early = Interaction.PokeTarget.EarlyByMs;
+            var speed = Interaction.PokeTarget.SpeedAtHit;
+            _sb.Append("Fired before tracked contact  last ").Append(Ms(early.Last)).Append("  median ").Append(Ms(early.Median))
+               .Append(" ms   n=").Append(early.Count)
+               .Append("   finger speed at hit ").Append(double.IsNaN(speed.Median) ? "-" : speed.Median.ToString("0.00")).Append(" m/s").AppendLine();
 
             if (live != null)
             {
