@@ -26,7 +26,7 @@ Clip tiles stay on contact-only firing: a wrong clip launch is worse than a late
 | Setting | Default | Turn it up | Turn it down |
 | --- | --- | --- | --- |
 | Predict Early | on | | off = Phase 1 re-arm only, for comparing |
-| Lead Time Ms | 40 | earlier notes, more false ones when a finger stops just above a pad | later notes, fewer false ones |
+| Lead Time Ms | 65 | earlier notes, more false ones when a finger stops just above a pad | later notes, fewer false ones |
 | Min Speed | 0.1 m/s | only fast strokes fire early | slow, gentle presses also fire early |
 | Predict Window Mm | 20 | prediction starts higher above the pad | prediction only near the surface |
 | Rearm Mm | 5 | safer against jitter double hits | catches smaller, faster taps |
@@ -178,3 +178,22 @@ recording. The readout line looks like:
 How to use it: tap 20 times, read the line, change **Lead Time Ms** (it applies while
 playing, so no rebuild is needed when using Quest Link), and repeat. Keep "early but shallow"
 near 0.
+
+### Readout runs (2026-12-21)
+
+| Lead Time | Predict Window | Fired before tracked contact (median) | Finger speed at hit |
+| --- | --- | --- | --- |
+| 65 ms | 20 mm | 22 ms (n=24) | 0.57 m/s |
+| 65 ms | 40 mm | 22 ms (n=21) | 0.85 m/s |
+
+Doubling the window changed nothing, so the window isn't the limit. The tracked finger
+seems to speed up only in the last two or three frames before contact, so there is
+little to predict from. Prediction saves about 20 ms.
+
+## Decision (2026-12-21)
+
+Sergio chose to accept the current latency and move on to Phase 1 features. Kept:
+early firing with **Lead Time 65 ms** (now the default) and the re-arm fix that ended missed
+taps. Finger to sound stays near 105 to 110 ms. Not tried yet, for when latency comes back:
+reading the unfiltered hand (the app may pick a smoothed or poke-adjusted Interaction SDK hand)
+and reading fingertips in LateUpdate (up to one frame, 11 ms).

@@ -17,7 +17,7 @@ namespace LiveVR.Interaction
         [UnityEngine.Tooltip("Fire early when the fingertip is moving down fast enough to reach the press depth within Lead Time.")]
         public bool predict = true;
         [UnityEngine.Tooltip("How far ahead to predict the fingertip, seconds. More = earlier notes, but more notes from fingers that stop just above the pad.")]
-        public float leadTime = 0.04f;
+        public float leadTime = 0.065f;
         [UnityEngine.Tooltip("Slowest downward fingertip speed that can fire early, m/s. Lower = more early notes, more false ones.")]
         public float minSpeed = 0.1f;
         [UnityEngine.Tooltip("Early firing only happens this close above the surface, meters.")]
