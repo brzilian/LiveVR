@@ -15,6 +15,26 @@ namespace LiveVR.Input
             public Vector3 Position;
         }
 
+        // Which control or panel holds each finger. A finger that drags a fader or carries a
+        // panel must not also press buttons, or count as the recenter pinch, on the way.
+        static readonly Dictionary<int, Object> _owners = new Dictionary<int, Object>();
+
+        /// <summary>Takes a finger for one control. False if another control already holds it.</summary>
+        public static bool Capture(int id, Object owner)
+        {
+            if (IsCapturedByOther(id, owner)) return false;
+            _owners[id] = owner;
+            return true;
+        }
+
+        public static void ReleaseCapture(int id, Object owner)
+        {
+            if (_owners.TryGetValue(id, out var o) && ReferenceEquals(o, owner)) _owners.Remove(id);
+        }
+
+        public static bool IsCapturedByOther(int id, Object owner) =>
+            _owners.TryGetValue(id, out var o) && o != null && !ReferenceEquals(o, owner); // o == null: it was destroyed
+
         static readonly List<Tip> _tips = new List<Tip>();
         static int _frame = -1;
 

@@ -16,6 +16,13 @@ Messages in (UDP 9010):
   /livevr/ring   i track_offset i scene_offset         move the window to an absolute place
   /livevr/ring/move  i d_tracks i d_scenes             move the window by a step (1) or a bank (8)
   /livevr/workspace  s perform|produce                 Perform refuses editing commands
+  /livevr/mixer/volume  i track f value                Live's fader position 0..1 (0.85 is 0 dB)
+  /livevr/mixer/pan     i track f value                -1 left .. 1 right
+  /livevr/mixer/mute    i track i on
+  /livevr/mixer/solo    i track i on                   follows Live's Exclusive Solo setting
+  /livevr/mixer/arm     i track i on                   follows Live's Exclusive Arm setting
+      track counts from the first track in the set, not from the window, so a drag can't
+      land on another track when the window moves. -1 is the master (volume and pan only).
 
 Messages out (to the headset, default UDP 9011):
   /livevr/ring i width i height i track_offset i scene_offset i num_tracks i num_scenes
@@ -24,6 +31,9 @@ Messages out (to the headset, default UDP 9011):
   /livevr/scene i row s name i rgb i state           state: 0 idle 1 queued -1 no scene
   /livevr/clip  i col i row i state s name i rgb      state: 0 empty 1 stopped 2 queued 3 playing 4 recording
   /livevr/clip/progress i col i row f fraction f loop_beats   playing clips only
+  /livevr/mixer i slot f volume s text f pan s text i mute i solo i muted_by_solo
+      slot is the column, or the ring width for the master; volume -1: the track has no fader
+  /livevr/meters f level ...                          one per column, then the master; -1: no meter
   /livevr/pong  i seq
 """
 
@@ -57,6 +67,7 @@ class LiveVRSurface(ControlSurface):
         self._headset = None
         self._workspace = "perform"
         self._highlight = None
+        self._mixer_error = None
         self._sock = None
         try:
             self._sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -126,10 +137,24 @@ class LiveVRSurface(ControlSurface):
             self._send(address, args)
         for address, args in self._mirror.progress(song):
             self._send(address, args)
+        self._push_mixer(song)
         self._update_highlight()
         beat = self._mirror.beat(song)
         if beat is not None:
             self._send("/livevr/beat", [beat])
+
+    def _push_mixer(self, song):
+        # On its own guard: a mixer error must not also stop the clip grid's updates.
+        try:
+            for address, args in self._mirror.mixer(song):
+                self._send(address, args)
+            levels = self._mirror.meters(song)
+            if levels is not None:
+                self._send("/livevr/meters", levels)
+        except Exception as exc:
+            if str(exc) != self._mixer_error:  # log it once, not ten times a second
+                self._mixer_error = str(exc)
+                logger.exception("Could not read the mixer")
 
     def _update_highlight(self):
         """Draw the session ring box in Live's Session view (spec SES-5)."""
@@ -202,12 +227,48 @@ class LiveVRSurface(ControlSurface):
             self._mirror.clamp(len(song.visible_tracks), len(song.scenes))
         elif address == "/livevr/ring/move":
             self._mirror.move(int(args[0]), int(args[1]), len(song.visible_tracks), len(song.scenes))
+        elif address.startswith("/livevr/mixer/") and len(args) >= 2:
+            self._handle_mixer(song, address[len("/livevr/mixer/"):], int(args[0]), args[1])
         elif address == "/livevr/workspace":
             name = str(args[0]).lower() if args else "perform"
             self._workspace = "produce" if name == "produce" else "perform"
             logger.info("Workspace: %s", self._workspace)
         else:
             logger.info("Unknown message %s %r", address, args)
+
+    def _handle_mixer(self, song, what, index, value):
+        master = index == -1
+        tracks = song.visible_tracks
+        if not master and not 0 <= index < len(tracks):
+            return
+        track = song.master_track if master else tracks[index]
+        if what in ("volume", "pan"):
+            if not master and not getattr(track, "has_audio_output", True):
+                return
+            mixer = track.mixer_device
+            param = mixer.volume if what == "volume" else mixer.panning
+            value = float(value)
+            # Live refuses changes to a parameter that a macro controls; NaN fails both comparisons.
+            if getattr(param, "is_enabled", True) and param.min - 1 < value < param.max + 1:
+                param.value = max(param.min, min(param.max, value))
+        elif master:
+            return
+        elif what == "mute":
+            track.mute = bool(value)
+        elif what == "solo":
+            if value and getattr(song, "exclusive_solo", False):
+                for other in list(song.tracks) + list(song.return_tracks):
+                    if other != track and other.solo:
+                        other.solo = False
+            track.solo = bool(value)
+        elif what == "arm":
+            if not getattr(track, "can_be_armed", False):
+                return
+            if value and getattr(song, "exclusive_arm", False):
+                for other in song.tracks:
+                    if other != track and other.can_be_armed and other.arm:
+                        other.arm = False
+            track.arm = bool(value)
 
     def _track(self, song, col):
         t = self._mirror.track_offset + col

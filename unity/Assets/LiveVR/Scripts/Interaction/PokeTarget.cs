@@ -128,6 +128,7 @@ namespace LiveVR.Interaction
             foreach (var tip in Fingertips.Current)
             {
                 if (!interactable) break;
+                if (Fingertips.IsCapturedByOther(tip.Id, this)) continue; // busy dragging a fader or a panel
                 _seen.Add(tip.Id);
                 var local = transform.InverseTransformPoint(tip.Position);
                 float height = local.y - tipRadius; // finger surface above the tile surface

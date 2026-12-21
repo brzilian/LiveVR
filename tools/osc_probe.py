@@ -43,6 +43,7 @@ def main() -> None:
     ap.add_argument("--seconds", type=float, default=10.0, help="how long to listen")
     ap.add_argument("--size", type=int, default=8, help="session ring width and height (the panel uses 8)")
     ap.add_argument("--progress", action="store_true", help="also print playing clips' loop progress")
+    ap.add_argument("--meters", action="store_true", help="also print the output meters")
     args = ap.parse_args()
 
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -80,6 +81,9 @@ def main() -> None:
         elif address == "/livevr/clip/progress":
             if args.progress:
                 print(f"progress col {a[0]} row {a[1]}: {a[2]:.2f} of {a[3]:g} beats")
+        elif address == "/livevr/meters":
+            if args.meters:
+                print("meters", " ".join("  - " if v < 0 else f"{v:.2f}" for v in a))
         else:
             print(address, a)
     if not got_any:

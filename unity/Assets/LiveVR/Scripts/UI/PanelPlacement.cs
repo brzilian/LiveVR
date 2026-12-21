@@ -33,6 +33,10 @@ namespace LiveVR.UI
         [Tooltip("How far the far edge tips up toward you, degrees. 0 = flat like a table, 90 = upright.")]
         public float tiltDegrees = 40f;
 
+        [Header("Beside another panel")]
+        [Tooltip("Optional: start to the left of this panel instead of straight ahead.")]
+        public PanelPlacement leftOf;
+
         [Tooltip("Hold a left-hand pinch this long (not on the grab bar) to recenter. 0 turns it off.")]
         public float recenterPinchSeconds = 1.5f;
 
@@ -57,7 +61,12 @@ namespace LiveVR.UI
             if (!_placed)
             {
                 if (Time.timeSinceLevelLoad < 1f) return; // let tracking settle
-                if (!Restore(head)) PlaceInFront(head);
+                if (!Restore(head))
+                {
+                    if (leftOf == null) PlaceInFront(head);
+                    else if (leftOf._placed) PlaceBeside(head); // it may have been moved: go where it is
+                    else return;
+                }
                 _placed = true;
             }
             if (hands == null) return;
@@ -69,10 +78,11 @@ namespace LiveVR.UI
                 bool started = pinching && !_wasPinching[h];
                 _wasPinching[h] = pinching;
 
-                if (started && _grabHand < 0 && grabBar != null && hands.TryGetIndexTip(left, out var tip) &&
+                if (started && _grabHand < 0 && !Fingertips.IsCapturedByOther(h, this) && grabBar != null && hands.TryGetIndexTip(left, out var tip) &&
                     Vector3.Distance(tip, grabBar.position) <= grabRadius)
                 {
                     _grabHand = h;
+                    Fingertips.Capture(h, this);
                     var frame = HeadYaw(head, tip, transform.rotation);
                     _grabOffset = Quaternion.Inverse(frame) * (transform.position - tip);
                     _grabTurn = Quaternion.Inverse(frame) * transform.rotation;
@@ -81,6 +91,7 @@ namespace LiveVR.UI
                 if (_grabHand == h && !pinching)
                 {
                     _grabHand = -1;
+                    Fingertips.ReleaseCapture(h, this);
                     Save();
                 }
             }
@@ -97,8 +108,10 @@ namespace LiveVR.UI
                     Quaternion.Slerp(transform.rotation, _targetRot, k));
             }
 
-            // Recenter: a long left pinch that didn't grab anything.
-            if (recenterPinchSeconds > 0f && _grabHand < 0 && hands.IsPinching(left: true))
+            // Recenter: a long left pinch that didn't grab anything. A finger on a fader or on
+            // another panel's grab bar can look like a pinch; that one doesn't count.
+            if (recenterPinchSeconds > 0f && _grabHand < 0 && hands.IsPinching(left: true) &&
+                !Fingertips.IsCapturedByOther(0, this))
             {
                 if (_recenterStart < 0f) _recenterStart = Time.unscaledTime;
                 if (Time.unscaledTime - _recenterStart >= recenterPinchSeconds)
@@ -109,6 +122,7 @@ namespace LiveVR.UI
                 }
             }
             else if (!hands.IsPinching(left: true)) _recenterStart = -1f;
+            else _recenterStart = float.MaxValue; // this pinch is doing something else; wait for the next one
         }
 
         static Quaternion HeadYaw(Transform head, Vector3 point, Quaternion fallback)
@@ -129,9 +143,31 @@ namespace LiveVR.UI
             var flat = Vector3.ProjectOnPlane(head.forward, Vector3.up);
             if (flat.sqrMagnitude < 1e-4f) flat = Vector3.forward;
             flat.Normalize();
+            if (leftOf != null) flat = Quaternion.Euler(0, -BesideDegrees(distance), 0) * flat;
             var pos = head.position + flat * distance - Vector3.up * belowEyes;
             float tilt = hands != null && hands.HasHands ? tiltDegrees : 70f; // steeper in the Editor so the mouse can reach
             transform.SetPositionAndRotation(pos, Quaternion.LookRotation(flat, Vector3.up) * Quaternion.Euler(-tilt, 0, 0));
+        }
+
+        /// <summary>
+        /// How far round the user to turn so two panels about 43 cm wide don't overlap. Their near
+        /// edges are tilted toward the user, about 10 cm closer than their middles.
+        /// </summary>
+        static float BesideDegrees(float distance) =>
+            2f * Mathf.Atan2(0.22f, Mathf.Max(0.2f, distance - 0.10f)) * Mathf.Rad2Deg + 2f;
+
+        void PlaceBeside(Transform head)
+        {
+            var from = leftOf.transform.position - head.position;
+            float flat = Vector3.ProjectOnPlane(from, Vector3.up).magnitude;
+            var turn = Quaternion.Euler(0, -BesideDegrees(flat), 0);
+            transform.SetPositionAndRotation(head.position + turn * from, turn * leftOf.transform.rotation);
+        }
+
+        void OnDisable()
+        {
+            if (_grabHand >= 0) Fingertips.ReleaseCapture(_grabHand, this);
+            _grabHand = -1;
         }
 
         void Save()

@@ -39,6 +39,18 @@ namespace LiveVR.Net
             public bool Exists => Rgb >= 0 || !string.IsNullOrEmpty(Name);
         }
 
+        /// <summary>One mixer strip, as Live shows it.</summary>
+        public struct MixerInfo
+        {
+            public float Volume;        // Live's fader position 0..1, 0.85 = 0 dB; -1: no fader
+            public string VolumeText;   // e.g. "-6.0 dB"
+            public float Pan;           // -1..1
+            public string PanText;      // e.g. "C" or "20L"
+            public bool Mute, Solo;
+            public bool MutedBySolo;    // silent because another track is soloed
+            public bool HasFader => Volume >= 0f;
+        }
+
         public struct SceneInfo
         {
             public string Name;
@@ -62,6 +74,12 @@ namespace LiveVR.Net
         public TrackInfo[] Tracks { get; private set; }
         public SceneInfo[] Scenes { get; private set; }
         public ClipInfo[,] Clips { get; private set; }
+        /// <summary>The ring's tracks, then the master at index <see cref="width"/>.</summary>
+        public MixerInfo[] Mixer { get; private set; }
+        /// <summary>Output levels 0..1 in the same order; -1 = no meter.</summary>
+        public float[] Meters { get; private set; }
+        /// <summary>Track index for mixer commands to the master.</summary>
+        public const int Master = -1;
 
         // Older readers (the Phase 0 SpikeRig HUD and tiles).
         public string[] TrackNames { get; private set; }
@@ -100,6 +118,13 @@ namespace LiveVR.Net
             TrackNames = new string[width];
             TrackColors = new int[width];
             Clips = new ClipInfo[width, height];
+            Mixer = new MixerInfo[width + 1];
+            Meters = new float[width + 1];
+            for (int i = 0; i <= width; i++)
+            {
+                Mixer[i] = new MixerInfo { Volume = -1f, VolumeText = "", PanText = "" };
+                Meters[i] = -1f;
+            }
             for (int c = 0; c < width; c++)
             {
                 Tracks[c] = new TrackInfo { Name = "", Rgb = -1, Arm = -1 };
@@ -133,6 +158,15 @@ namespace LiveVR.Net
         public void StopAllClips() => Send("/livevr/stop_all");
         /// <summary>Moves the session ring; Live keeps it inside the set.</summary>
         public void MoveRing(int dTracks, int dScenes) => Send("/livevr/ring/move", dTracks, dScenes);
+
+        // Mixer commands take the track's place in the set (TrackOffset + column), not the
+        // column, so a drag can't land on another track if the window moves meanwhile.
+        public void SetVolume(int track, float value) => Send("/livevr/mixer/volume", track, value);
+        public void SetPan(int track, float value) => Send("/livevr/mixer/pan", track, value);
+        public void SetMute(int track, bool on) => Send("/livevr/mixer/mute", track, on ? 1 : 0);
+        public void SetSolo(int track, bool on) => Send("/livevr/mixer/solo", track, on ? 1 : 0);
+        public void SetArm(int track, bool on) => Send("/livevr/mixer/arm", track, on ? 1 : 0);
+
         public void Play() => Send("/livevr/transport/play");
         public void Stop() => Send("/livevr/transport/stop");
 
@@ -247,6 +281,25 @@ namespace LiveVR.Net
                     for (int r = 0; r < height; r++) ClipChanged?.Invoke(c, r);
                     break;
                 }
+                case "/livevr/mixer":
+                {
+                    int i = Osc.Int(a, 0);
+                    if (i < 0 || i > width) break;
+                    Mixer[i] = new MixerInfo
+                    {
+                        Volume = Osc.Float(a, 1, -1f),
+                        VolumeText = Osc.Str(a, 2),
+                        Pan = Osc.Float(a, 3),
+                        PanText = Osc.Str(a, 4),
+                        Mute = Osc.Int(a, 5) != 0,
+                        Solo = Osc.Int(a, 6) != 0,
+                        MutedBySolo = Osc.Int(a, 7) != 0,
+                    };
+                    break;
+                }
+                case "/livevr/meters":
+                    for (int i = 0; i <= width; i++) Meters[i] = Osc.Float(a, i, -1f);
+                    break;
                 case "/livevr/scene":
                 {
                     int r = Osc.Int(a, 0);

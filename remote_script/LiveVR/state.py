@@ -45,6 +45,42 @@ def track_stop_state(track):
     return TRACK_IDLE
 
 
+def mixer_strip(track, master=False):
+    """What one mixer strip shows: (volume, volume text, pan, pan text, mute, solo, muted_via_solo).
+
+    volume is Live's own fader position, 0..1 (0.85 is 0 dB), and pan is -1..1. volume is -1
+    when the track has no fader, e.g. a MIDI track without an instrument. The texts are Live's
+    own, so the headset shows exactly what Live shows. None if there is no mixer at all.
+    """
+    mixer = getattr(track, "mixer_device", None)
+    if mixer is None:
+        return None
+    if master or getattr(track, "has_audio_output", True):
+        volume, volume_text = _param(mixer.volume)
+        pan, pan_text = _param(mixer.panning)
+    else:
+        volume, volume_text, pan, pan_text = -1.0, "", 0.0, ""
+    if master:  # the master track has no mute or solo, and Live raises if you ask
+        return volume, volume_text, pan, pan_text, 0, 0, 0
+    return (volume, volume_text, pan, pan_text, int(bool(track.mute)), int(bool(track.solo)),
+            int(bool(getattr(track, "muted_via_solo", False))))
+
+
+def _param(p):
+    value = float(p.value)
+    return round(value, 4), str(p.str_for_value(value))
+
+
+def meter_level(track):
+    """The output meter, 0..1 on Live's meter scale, or -1 for a track that has none."""
+    if not getattr(track, "has_audio_output", True):
+        return -1.0
+    try:
+        return round(max(float(track.output_meter_left), float(track.output_meter_right)), 2)
+    except (AttributeError, RuntimeError):
+        return -1.0
+
+
 def scene_color(scene):
     # Live 12 scenes can be uncolored; color_index is None then.
     if getattr(scene, "color_index", 0) is None:
@@ -154,6 +190,29 @@ class SetMirror:
                         value = (state, "", NO_COLOR)
                 if self._changed(("clip", col, row), value):
                     yield "/livevr/clip", [col, row] + list(value)
+
+    def _strips(self, song):
+        """(slot, track or None, is_master) for each mixer strip; the master is slot `width`."""
+        tracks = list(song.visible_tracks)
+        for col in range(self.width):
+            t = self.track_offset + col
+            yield col, (tracks[t] if t < len(tracks) else None), False
+        yield self.width, getattr(song, "master_track", None), True
+
+    def mixer(self, song):
+        """Yield /livevr/mixer for each strip in the ring, and the master, that changed."""
+        for slot, track, master in self._strips(song):
+            strip = None if track is None else mixer_strip(track, master)
+            if strip is not None and self._changed(("mixer", slot), strip):
+                yield "/livevr/mixer", [slot] + list(strip)
+            elif strip is None:
+                self._sent.pop(("mixer", slot), None)  # send it again if a track comes back here
+
+    def meters(self, song):
+        """All meters in one message (the ring's tracks, then the master), or None if unchanged."""
+        levels = tuple(-1.0 if track is None else meter_level(track)
+                       for _, track, _ in self._strips(song))
+        return list(levels) if self._changed("meters", levels) else None
 
     def progress(self, song):
         """Yield /livevr/clip/progress for playing clips in the ring whose position moved.

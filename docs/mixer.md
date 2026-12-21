@@ -1,0 +1,104 @@
+# Mixer panel (Phase 1)
+
+The second Phase 1 panel: a strip for each of the eight tracks the clip launcher
+shows, plus the master, on the same smoked glass. Spec: MIX-1 (without sends),
+MIX-2, MIX-3.
+
+```
+ Mix  Perform                                Live  120.0 BPM     [ grab bar ]
+ Drums     Bass      Keys      Vox      ...                       Master
+   C        20L        C         C                                  C
+ [--|--]   [-|---]   [--|--]   [--|--]                            [--|--]
+ -6.0 dB   0.0 dB   -12.0 dB  -inf dB                             0.0 dB
+ [fader]|  [fader]|  [fader]|  [fader]|  ...   (| = meter)        [fader]|
+ [M] [S]   [M] [S]   [M] [S]   [M] [S]
+ [o] [#]   [o] [#]   [o] [#]   [o] [#]         (o = arm, # = stop)
+ [<<][<][>][>>]     Tracks 1-8 of 12
+```
+
+## What it does
+
+| Part | Behavior |
+| --- | --- |
+| Fader | Touch it anywhere and slide. It moves by as much as your finger does and **never jumps to where you touched**. The lit column is in the track's color, and goes dark when the track is silent (muted, or another track is soloed). It sticks lightly at 0 dB, where the tick is. The dB value above it is Live's own text, so it trails the cap by about a tenth of a second. |
+| Pan | The same gesture, sideways. It moves half as fast as your finger, for finer steps, and sticks lightly at center. |
+| Letting go | Lift your finger. The value freezes at 4 mm up and the touch ends at 10 mm. If you drop your hand down through the panel instead, the drop is taken back. |
+| While you drag | That finger works only the fader: sliding off its edge presses nothing, and it can't trigger Recenter. |
+| Mute, Solo, Arm | Yellow, blue and red when on. Solo and Arm follow Live's **Exclusive Solo** and **Exclusive Arm** settings, as clicking in Live does. |
+| Stop | Stops the track's clips, as on the clip launcher. |
+| Meters | Beside each fader, green, turning yellow near the top. Live updates its script about 10 times a second, so the headset smooths the fall. The spec asks for 15 (MIX-3), so fast hits can be missed. |
+| MIDI track without an instrument | Shows *No audio* and no fader, because Live has none there either. Mute, solo and arm still work. |
+| Arrows | Move the same window as the clip launcher's, so both panels always show the same tracks. A drag in progress lets go when the window moves. |
+| Place | Opens to the left of the clip launcher the first time. Its grab bar and remembered place work the same way. Recenter (left pinch, 1.5 s) brings back both panels. |
+
+**Perform lock.** Nothing here is locked in Perform. The spec locks delete, duplicate,
+quantize and clip length only.
+
+**Different from the spec.** The spec keeps pan for the Produce workspace and as a dial.
+Here it is a slider, because a 48 mm dial doesn't fit a 44 mm strip, and it shows in Perform
+too. Untick **LiveVRApp > Mixer Pan** to hide it. Meters were planned for Phase 2.
+
+**Not in this panel yet:** sends, return tracks, a fine mode for faders.
+
+## Try it
+
+### 1. Get the files (Mac, zsh)
+
+After the pull request is merged, on GitHub open the repo and choose
+**Code > Download ZIP**. Then in Terminal:
+
+```zsh
+cd ~/Downloads
+rm -rf LiveVR-main && unzip -q LiveVR-main.zip
+UNITY_PROJECT="/Volumes/1Tb/Unity Projects/livevrtest"
+cp -R LiveVR-main/unity/Assets/LiveVR/ "$UNITY_PROJECT/Assets/LiveVR/"
+cp -R LiveVR-main/remote_script/LiveVR/ ~/Music/Ableton/User\ Library/Remote\ Scripts/LiveVR/
+```
+
+### 2. Live
+
+1. Quit and reopen Live, so it loads the new Remote Script.
+2. Use your clip launcher test set (more than 8 tracks). Include one MIDI track with no
+   instrument, and one group if you like. **Turn your speakers down a little** for the first try.
+3. Check it without the headset:
+
+   ```zsh
+   cd ~/Downloads/LiveVR-main && python3 tools/osc_probe.py --seconds 10 --meters
+   ```
+
+   You should see a `/livevr/mixer` line per track with its dB value, a last one for the
+   master, and `meters` lines that move while something plays. Move a fader in Live: a new
+   `/livevr/mixer` line appears.
+
+### 3. Unity
+
+1. Switch to Unity and wait for it to compile. The Console should have no red errors.
+2. Open the `LiveVR Perform` scene. There is nothing to add: **LiveVR App** now has
+   **Show Mixer** ticked.
+3. **File > Build Profiles > Build And Run**.
+
+Quick check in the Editor (optional): untick **Show Clip Launcher** so the mixer opens
+straight ahead, set **Mac Address** to `127.0.0.1`, and press Play. Drag faders with the
+mouse. Undo both changes before building.
+
+### 4. In the headset
+
+The mixer opens to the left of the clip launcher; turn your head about 70 degrees, or
+pinch its grab bar and put it where you like.
+
+1. Names, colors, dB values and lit buttons match Live.
+2. Touch a fader away from its cap and hold still: nothing moves. Slide: the cap follows
+   your finger, and so does Live's fader.
+3. Lift off slowly, then quickly, then drop your hand through the panel. The value should
+   stay where you left it each time.
+4. Slide sideways off a fader onto the next strip, and down past the buttons: nothing else reacts.
+5. Drag up to 0 dB: it sticks at the tick. Pan: it sticks at center.
+6. Tap M, S, arm and stop. With Exclusive Solo on in Live, a second solo clears the first.
+7. Move a fader and a mute in Live with the mouse: the panel follows.
+8. Play some clips: the meters move with the sound.
+9. Press an arrow on either panel: both move to the same tracks.
+10. Hold a left pinch for 1.5 s away from the panels: both come back, side by side.
+
+Most useful to hear back: does a fader **grab when you want it to** and **stay put when you
+let go**? Those distances are at the top of
+[`SliderDrag.cs`](../unity/Assets/LiveVR/Scripts/Interaction/SliderDrag.cs) and easy to change.

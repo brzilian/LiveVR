@@ -12,7 +12,7 @@ namespace LiveVR
     /// scene with the Meta camera rig, passthrough and hand tracking, and press Play.
     ///
     /// It connects to the bridge and the LiveVR Remote Script, and opens the workspace's
-    /// panels. For now that is the clip launcher; Mix and Device macros come next.
+    /// panels: the clip launcher and the mixer. Device macros come next.
     /// Use it instead of SpikeRig (turn the SpikeRig GameObject off, or use another scene):
     /// both open the same network ports.
     /// </summary>
@@ -26,7 +26,11 @@ namespace LiveVR
         [Tooltip("Perform locks editing actions and uses large targets. Until the palm menu exists, pick it here.")]
         public WorkspaceKind workspace = WorkspaceKind.Perform;
 
-        [Header("Clip launcher")]
+        [Header("Panels")]
+        public bool showClipLauncher = true;
+        public bool showMixer = true;
+        [Tooltip("Pan sliders on the mixer. The spec keeps pan for Produce; untick to match it.")]
+        public bool mixerPan = true;
         [Tooltip("How far past a tile a fingertip must go to launch, mm. Use 0 if you rest the panel on a desk.")]
         [Range(0f, 15f)] public float pressDepthMm = 6f;
 
@@ -50,6 +54,7 @@ namespace LiveVR
         LiveClient _live;
         IsdkHandFingertips _hands;
         ClipLauncherPanel _clips;
+        MixerPanel _mixer;
 
         public LiveClient Live => _live;
 
@@ -143,13 +148,17 @@ namespace LiveVR
             _hands.fastMotionMode = fastMotionMode;
             _hands.displayRefreshHz = displayRefreshHz;
 
-            var panel = new GameObject("Clip launcher");
-            _clips = panel.AddComponent<ClipLauncherPanel>();
-            _clips.live = _live;
-            _clips.hands = _hands;
-            _clips.workspace = workspace;
+            if (showClipLauncher) _clips = OpenPanel<ClipLauncherPanel>("Clip launcher");
+            if (showMixer)
+            {
+                _mixer = OpenPanel<MixerPanel>("Mixer");
+                _mixer.showPan = mixerPan;
+                _mixer.leftOf = _clips;
+            }
 
-            if (showReadout)
+            GlassPanel panel = _clips;
+            if (panel == null) panel = _mixer;
+            if (showReadout && panel != null)
             {
                 var go = new GameObject("Latency readout");
                 go.transform.SetParent(panel.transform, false);
@@ -165,6 +174,15 @@ namespace LiveVR
             Workspace.Changed += OnWorkspaceChanged;
         }
 
+        T OpenPanel<T>(string title) where T : GlassPanel
+        {
+            var panel = new GameObject(title).AddComponent<T>();
+            panel.live = _live;
+            panel.hands = _hands;
+            panel.workspace = workspace;
+            return panel;
+        }
+
         void OnDestroy() { Workspace.Changed -= OnWorkspaceChanged; }
 
         void OnWorkspaceChanged(WorkspaceKind kind) => _live.SetWorkspace(Workspace.Id);
@@ -172,6 +190,7 @@ namespace LiveVR
         void Update()
         {
             if (_clips != null) _clips.pressDepth = pressDepthMm / 1000f;
+            if (_mixer != null) _mixer.pressDepth = pressDepthMm / 1000f;
             // Lets you switch workspace from the Inspector while playing, until the palm menu exists.
             Workspace.Current = workspace;
         }
