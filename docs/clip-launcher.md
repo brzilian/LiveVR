@@ -18,7 +18,7 @@ WSP-2 (Perform locks editing), SPA-2 and SPA-3 (movable panels, remembered place
 | Part | Behavior |
 | --- | --- |
 | Clip tile | Tap to launch with Live's launch quantization. Shows the clip's color and name. **Empty**: outline only, with a faint plus on an armed track, where a tap starts recording. **Stopped**: 45% brightness, play mark. **Queued**: blinks on the beat with a white outline. **Playing**: full brightness and a white ring that fills once per loop. **Recording**: red with a white dot. Hover (finger within 5 cm): lifts 4 mm with a cyan rim. Press: sinks 7 mm and flashes white. |
-| Empty slot, track not armed | A tap does nothing. (Live itself would stop the track; the stop buttons do that, so a stray tap can't stop a track by accident.) |
+| Empty slot, track not armed | A tap stops the track, as clicking an empty slot does in Live. |
 | Group track slot | Launches the group's clips, like in Live. It draws as empty for now. |
 | Track header | Track name in its color, with a color bar. |
 | Stop button | Stops the track. Lit in the track color while a clip plays; blinks once a stop is queued. |
@@ -119,7 +119,7 @@ Go through these and note anything that looks or feels wrong:
 3. Tap a scene: the whole row launches. Tap **Stop all**: everything stops.
 4. Tap a track's stop button while it plays: it blinks, then the clip stops.
 5. Tap an empty slot on the armed track: Live starts recording a new clip there (red,
-   white dot). Tap an empty slot on an unarmed track: nothing happens.
+   white dot). Tap an empty slot on an unarmed track while it plays: the track stops, like in Live.
 6. Arrows: single arrows move one step, double arrows eight. The box in Live's Session
    view moves with them, and the header line shows where you are.
 7. Change something in Live with the mouse (launch a clip, rename a track, recolor a
