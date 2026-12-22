@@ -86,6 +86,7 @@ namespace LiveVR.Panels
             Placement.panelId = id;
             Placement.hands = hands;
             Placement.grabBar = _grab;
+            Placement.size = new Vector2(Width, Depth);
         }
 
         /// <summary>The four arrows that move the window over the tracks: a bank back, one back, one on, a bank on.</summary>
