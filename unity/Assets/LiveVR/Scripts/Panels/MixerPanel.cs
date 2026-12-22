@@ -22,7 +22,7 @@ namespace LiveVR.Panels
     ///   [arm][stop] ...
     ///   [&lt;&lt;] [&lt;] [&gt;] [&gt;&gt;]    Tracks 1-8 of 12
     ///
-    /// Touch a fader anywhere and slide: it moves by as much as the finger does. The arrows
+    /// Press down on a fader anywhere with one finger and slide. The arrows
     /// move the same window as the clip launcher's, so both always show the same tracks.
     /// Nothing here is locked in Perform; mixing is what Perform is for (spec WSP-2).
     /// </summary>
@@ -30,11 +30,16 @@ namespace LiveVR.Panels
     {
         [Tooltip("The spec keeps pan for the Produce workspace. Untick to match it.")]
         public bool showPan = true;
+        [Tooltip("Share of the finger's movement that counts when it moves slowly.")]
+        public float slowGain = 0.35f;
 
-        // Small buttons need 22 mm of touch area each, so a strip is two of them wide.
-        const float ButtonPitch = 0.022f, StripPitch = 2f * ButtonPitch, MasterGap = 0.006f;
-        const float TextRow = 0.008f, PanDepth = 0.014f, FaderWidth = 0.024f, FaderLength = 0.110f, MeterWidth = 0.004f;
-        const float FaderX = -0.005f, MeterX = 0.0135f;
+        // Buttons are 18 mm with 10 mm between them, and strips stand 14 mm apart, so each
+        // strip reads as one group and a finger on Mute can't reach Solo.
+        const float ButtonPitch = 0.028f, StripWidth = 0.046f, StripPitch = 0.060f, MasterGap = 0.006f;
+        const float RowGap = 0.012f;       // between pan, fader and buttons
+        const float TextRow = 0.009f, PanDepth = 0.018f, FaderWidth = 0.028f, FaderLength = 0.130f, MeterWidth = 0.005f;
+        const float FaderX = -0.005f, MeterX = 0.0165f;
+        const float ButtonHitMargin = 0.002f; // spec: at least 22 mm of touch area
         const float ZeroDb = 0.85f;        // Live's fader position for 0 dB
         const float MeterHot = 0.85f;      // the column turns yellow above this
         const float MeterFallPerSecond = 1.5f;
@@ -122,11 +127,11 @@ namespace LiveVR.Panels
         {
             S = Workspace.For(workspace);
             int cols = live.width;
-            float panRows = showPan ? TextRow + PanDepth + 0.004f : 0f;
+            float panRows = showPan ? TextRow + PanDepth + RowGap : 0f;
             float buttons = ButtonPitch + S.Button;
             Width = (cols + 1) * StripPitch + MasterGap + 2 * Pad;
-            Depth = TopPad + TitleRow + TitleGap + HeaderRow + 0.003f + panRows + TextRow + FaderLength + 0.006f +
-                    buttons + S.ClipGap + S.Button + BottomPad;
+            Depth = TopPad + TitleRow + TitleGap + HeaderRow + 0.005f + panRows + TextRow + FaderLength + RowGap +
+                    buttons + RowGap + S.Button + BottomPad;
             float left = -Width / 2f + Pad;
             float top = BuildChrome("Mix", left, Depth / 2f - TopPad);
 
@@ -150,19 +155,19 @@ namespace LiveVR.Panels
 
         Strip BuildStrip(int slot, bool master, float x, float z, List<PokeTarget> all)
         {
-            float w = StripPitch - 0.004f; // drawn width
+            const float w = StripWidth;
             string id = master ? "Master" : $"Strip {slot}";
             var s = new Strip { Slot = slot, Master = master };
 
             s.Name = Look.Label(transform, id + " name", new Vector3(x, GlassTop, z - HeaderRow / 2f + 0.0015f),
                 new Vector2(w, HeaderRow), S.LabelCap * 0.8f, TextAlignmentOptions.Left, Look.Text);
             s.Bar = Flat(id + " color", x, z - HeaderRow + 0.001f, ShapeMesh.Box(w, 0.0015f), 0.001f);
-            z -= HeaderRow + 0.003f;
+            z -= HeaderRow + 0.005f;
 
             if (showPan)
             {
                 s.PanText = Look.Label(transform, id + " pan text", new Vector3(x, GlassTop, z - TextRow / 2f),
-                    new Vector2(w, TextRow), S.LabelCap * 0.7f, TextAlignmentOptions.Center, Look.TextDim);
+                    new Vector2(w, TextRow), S.LabelCap * 0.8f, TextAlignmentOptions.Center, Look.TextDim);
                 z -= TextRow;
                 var pan = Slider(id + " pan", x, z - PanDepth / 2f, new Vector2(w, PanDepth));
                 pan.horizontal = true;
@@ -171,11 +176,11 @@ namespace LiveVR.Panels
                 pan.detentWidth = 0.03f;
                 pan.dragTravel = 0.06f; // twice the drawn length, for finer steps
                 s.Pan = new Sender(pan, () => TrackOf(s), (track, v) => live.SetPan(track, v));
-                z -= PanDepth + 0.004f;
+                z -= PanDepth + RowGap;
             }
 
             s.VolumeText = Look.Label(transform, id + " volume text", new Vector3(x, GlassTop, z - TextRow / 2f),
-                new Vector2(w, TextRow), S.LabelCap * 0.7f, TextAlignmentOptions.Center, Look.Text);
+                new Vector2(w, TextRow), S.LabelCap * 0.8f, TextAlignmentOptions.Center, Look.Text);
             z -= TextRow;
             var fader = Slider(id + " fader", x + FaderX, z - FaderLength / 2f, new Vector2(FaderWidth, FaderLength));
             fader.detent = ZeroDb;
@@ -184,7 +189,7 @@ namespace LiveVR.Panels
             Look.SetColor(s.MeterBack, new Color(0.05f, 0.05f, 0.06f));
             s.Meter = Flat(id + " meter", x + MeterX, z, ShapeMesh.Box(MeterWidth, 1f), 0.0010f);
             s.MeterFootZ = z - FaderLength;
-            z -= FaderLength + 0.006f;
+            z -= FaderLength + RowGap;
 
             if (master) return s;
             float x0 = x - ButtonPitch / 2f, x1 = x + ButtonPitch / 2f;
@@ -222,7 +227,7 @@ namespace LiveVR.Panels
         PanelButton Button(string name, float x, float z, List<PokeTarget> all)
         {
             var b = PanelButton.Create(transform, name, new Vector3(x, 0, z), new Vector2(S.Button, S.Button),
-                (ButtonPitch - S.Button) / 2f); // spec: 22 mm touch area; neighbors' areas meet but don't overlap
+                Mathf.Max(ButtonHitMargin, (0.022f - S.Button) / 2f));
             all.Add(b.Target);
             return b;
         }
@@ -290,11 +295,13 @@ namespace LiveVR.Panels
             Toggle(s.Stop, connected, exists, track.Stop == LiveClient.TrackStop.Playing, color * 0.55f, dim);
         }
 
-        static void UpdateSlider(Sender sender, bool usable, bool still, float value, Color color, float dim)
+        void UpdateSlider(Sender sender, bool usable, bool still, float value, Color color, float dim)
         {
             var slider = sender.Slider;
             slider.gameObject.SetActive(usable);
             slider.interactable = still;
+            slider.pressDepth = pressDepth;
+            slider.slowGain = slowGain;
             slider.color = color;
             slider.dim = dim;
             if (usable) slider.SetFromLive(value);

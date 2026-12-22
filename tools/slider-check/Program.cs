@@ -49,31 +49,17 @@ static class Program
 
     static int Main()
     {
-        const float On = -0.005f, Up = 0.03f;
+        const float On = -0.009f, Up = 0.03f; // pressed a little past the 6 mm it takes to take hold
 
+        // -- Taking hold --
         var f = new Finger(along: 0.04f).To(On, 0.04f, 0.1f).To(On, 0.04f, 0.5f);
-        Check("touch far from the cap and rest: no jump", f.Moved, 0, 0, f.Held);
+        Check("press far from the cap and rest: no jump", f.Moved, 0, 0, f.Held);
 
-        f = new Finger().To(On, 0, 0.1f).To(On, 0.05f, 0.5f).To(Up, 0.05f, 0.1f);
-        Check("drag 50 mm and lift", f.Moved, 50, 3, !f.Held);
+        f = new Finger().To(-0.004f, 0, 0.1f).To(-0.004f, 0.05f, 0.3f);
+        Check("brush the surface 4 mm deep and slide: ignored", f.Moved, 0, 0, !f.Held);
 
-        f = new Finger().To(On, 0, 0.1f).To(On, 0.05f, 0.5f).To(Up, 0.08f, 0.15f);
-        Check("drag 50 mm, lift while still moving on", f.Moved, 50, 10, !f.Held);
-
-        f = new Finger().To(On, 0, 0.1f).To(On, 0.03f, 0.4f).To(On, 0.03f, 0.3f).To(-0.06f, 0f, 0.12f);
-        Check("drag 30 mm, then drop the hand through the panel", f.Moved, 30, 3, !f.Held);
-
-        f = new Finger().To(On, 0, 0.1f).To(On, 0.03f, 0.4f).To(On, 0.09f, 0.4f, inside: false);
-        Check("slide off the end of the fader: still held", f.Moved, 90, 3, f.Held);
-
-        f = new Finger().To(On, 0, 0.1f).To(On, 0.03f, 0.4f).Lose(0.1f).To(On, 0.045f, Dt).To(On, 0.055f, 0.1f);
-        Check("tracking drops out 0.1 s: goes on without a jump", f.Moved, 38, 3, f.Held);
-
-        f = new Finger().To(On, 0, 0.1f).To(On, 0.03f, 0.4f).Lose(0.5f);
-        Check("tracking drops out 0.5 s: lets go", f.Moved, 30, 3, !f.Held);
-
-        f = new Finger().To(On, 0, 0.1f).To(On, 0.02f, 0.3f).To(On, 0.12f, Dt).To(On, 0.02f, Dt);
-        Check("one-frame tracking glitch of 100 mm", f.Moved, 20, 3, f.Held);
+        f = new Finger().To(On, 0.003f, 0.15f).To(On, 0.006f, 0.1f);
+        Check("finger rolls 3 mm while pressing: ignored", f.Moved, 0, 0, f.Held);
 
         f = new Finger(height: -0.02f).To(-0.02f, 0.05f, 0.3f);
         Check("hand passing underneath", f.Moved, 0, 0, !f.Held);
@@ -81,8 +67,52 @@ static class Program
         f = new Finger().To(0.03f, 0.05f, 0f, inside: false).To(On, 0.05f, 0.1f, inside: false).To(On, 0f, 0.3f);
         Check("finger sliding in from the side", f.Moved, 0, 0, !f.Held);
 
-        f = new Finger().To(0.005f, 0f, 0.1f).To(0.005f, 0.05f, 0.3f);
-        Check("hovering 5 mm above", f.Moved, 0, 0, !f.Held);
+        // -- Moving: fast strokes count in full, slow ones for about a third --
+        f = new Finger().To(On, 0, 0.1f).To(On, 0.09f, 0.2f);
+        Check("fast 90 mm stroke", f.Moved, 80, 8, f.Held);
+
+        f = new Finger().To(On, 0, 0.1f).To(On, 0.02f, 0.5f);
+        Check("slow 20 mm correction", f.Moved, 6, 1.5f, f.Held);
+
+        f = new Finger().To(On, 0, 0.1f).To(On, 0.02f, 0.3f);
+        float before = f.Moved;
+        f.To(On, 0.02f, 0.3f);
+        for (int i = 0; i < 90; i++) f.To(On, 0.02f + (i % 2 == 0 ? 0.0007f : -0.0007f), Dt);
+        Check("resting with 1.4 mm of tracking jitter for 1 s", f.Moved - before, 0, 0.6f, f.Held);
+
+        f = new Finger().To(On, 0, 0.1f).To(On, 0.09f, 0.2f, inside: false);
+        Check("slide off the end of the fader: still held", f.Moved, 80, 8, f.Held);
+
+        // -- Letting go: compared with the value just before --
+        f = new Finger().To(On, 0, 0.1f).To(On, 0.05f, 0.5f).To(On, 0.05f, 0.2f);
+        before = f.Moved;
+        f.To(Up, 0.06f, 0.15f);
+        Check("lift while drifting 10 mm", f.Moved - before, 0, 1, !f.Held);
+
+        f = new Finger().To(On, 0, 0.1f).To(On, 0.03f, 0.4f).To(On, 0.03f, 0.3f);
+        before = f.Moved;
+        f.To(-0.08f, -0.02f, 0.14f);
+        Check("drop the hand through the panel", f.Moved - before, 0, 1, !f.Held);
+
+        // -- Tracking trouble --
+        f = new Finger().To(On, 0, 0.1f).To(On, 0.03f, 0.4f);
+        before = f.Moved;
+        f.Lose(0.1f).To(On, 0.045f, Dt);
+        Check("tracking drops out 0.1 s, finger 15 mm on: no jump", f.Moved - before, 0, 0, f.Held);
+
+        f = new Finger().To(On, 0, 0.1f).To(On, 0.03f, 0.4f).Lose(0.5f);
+        Check("tracking drops out 0.5 s: lets go", 0, 0, 0, !f.Held);
+
+        f = new Finger().To(On, 0, 0.1f).To(On, 0.02f, 0.3f);
+        before = f.Moved;
+        f.To(On, 0.12f, Dt).To(On, 0.02f, Dt);
+        Check("one-frame tracking glitch of 100 mm", f.Moved - before, 0, 0, f.Held);
+
+        // -- On a desk (press depth 0) the finger can't go below the surface --
+        f = new Finger();
+        f.Drag.PressDepth = 0f;
+        f.To(-0.0005f, 0, 0.1f).To(0.001f, 0.09f, 0.2f);
+        Check("panel on a desk: fast 90 mm stroke along it", f.Moved, 80, 8, f.Held);
 
         Console.WriteLine(_ok ? "\nAll fader checks passed." : "\nFADER CHECKS FAILED");
         return _ok ? 0 : 1;

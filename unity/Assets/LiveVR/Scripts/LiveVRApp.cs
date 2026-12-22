@@ -31,7 +31,9 @@ namespace LiveVR
         public bool showMixer = true;
         [Tooltip("Pan sliders on the mixer. The spec keeps pan for Produce; untick to match it.")]
         public bool mixerPan = true;
-        [Tooltip("How far past a tile a fingertip must go to launch, mm. Use 0 if you rest the panel on a desk.")]
+        [Tooltip("Fader feel: how much of a slow finger movement counts. Lower = finer and calmer, 1 = the fader follows your finger exactly. Fast strokes always count in full.")]
+        [Range(0.1f, 1f)] public float faderSlowGain = 0.35f;
+        [Tooltip("How far past a tile a fingertip must go to press a tile or button or take hold of a fader, mm. Use 0 if you rest the panel on a desk.")]
         [Range(0f, 15f)] public float pressDepthMm = 6f;
 
         [Header("Hand tracking (applied at start)")]
@@ -190,7 +192,11 @@ namespace LiveVR
         void Update()
         {
             if (_clips != null) _clips.pressDepth = pressDepthMm / 1000f;
-            if (_mixer != null) _mixer.pressDepth = pressDepthMm / 1000f;
+            if (_mixer != null)
+            {
+                _mixer.pressDepth = pressDepthMm / 1000f;
+                _mixer.slowGain = faderSlowGain;
+            }
             // Lets you switch workspace from the Inspector while playing, until the palm menu exists.
             Workspace.Current = workspace;
         }

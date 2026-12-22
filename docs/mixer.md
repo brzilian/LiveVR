@@ -20,12 +20,13 @@ MIX-2, MIX-3.
 
 | Part | Behavior |
 | --- | --- |
-| Fader | Touch it anywhere and slide. It moves by as much as your finger does and **never jumps to where you touched**. The lit column is in the track's color, and goes dark when the track is silent (muted, or another track is soloed). It sticks lightly at 0 dB, where the tick is. The dB value above it is Live's own text, so it trails the cap by about a tenth of a second. |
-| Pan | The same gesture, sideways. It moves half as fast as your finger, for finer steps, and sticks lightly at center. |
-| Letting go | Lift your finger. The value freezes at 4 mm up and the touch ends at 10 mm. If you drop your hand down through the panel instead, the drop is taken back. |
+| Fader | Press down on it anywhere with one finger, as deep as for a button (6 mm), and slide. Brushing it does nothing, and it **never jumps to where you pressed**. Slow movement counts for about a third, for fine changes; a fast stroke counts in full. No pinch needed. The lit column is in the track's color, and goes dark when the track is silent (muted, or another track is soloed). It sticks lightly at 0 dB, where the tick is. The dB value above it is Live's own text, so it trails the cap by about a tenth of a second. |
+| Pan | The same gesture, sideways. It moves more slowly than your finger, for finer steps, and sticks lightly at center. |
+| Letting go | Lift your finger. The value freezes as you start to lift and the touch ends 12 mm above where it began. If you drop your hand down through the panel instead, the drop is taken back. |
 | While you drag | That finger works only the fader: sliding off its edge presses nothing, and it can't trigger Recenter. |
 | Mute, Solo, Arm | Yellow, blue and red when on. Solo and Arm follow Live's **Exclusive Solo** and **Exclusive Arm** settings, as clicking in Live does. |
 | Stop | Stops the track's clips, as on the clip launcher. |
+| Spacing | Buttons are 18 mm with 10 mm between them, and tracks stand 14 mm apart. The panel is 57 cm wide. |
 | Meters | Beside each fader, green, turning yellow near the top. Live updates its script about 10 times a second, so the headset smooths the fall. The spec asks for 15 (MIX-3), so fast hits can be missed. |
 | MIDI track without an instrument | Shows *No audio* and no fader, because Live has none there either. Mute, solo and arm still work. |
 | Arrows | Move the same window as the clip launcher's, so both panels always show the same tracks. A drag in progress lets go when the window moves. |
@@ -35,7 +36,7 @@ MIX-2, MIX-3.
 quantize and clip length only.
 
 **Different from the spec.** The spec keeps pan for the Produce workspace and as a dial.
-Here it is a slider, because a 48 mm dial doesn't fit a 44 mm strip, and it shows in Perform
+Here it is a slider, because a 48 mm dial is wider than the 46 mm strip, and it shows in Perform
 too. Untick **LiveVRApp > Mixer Pan** to hide it. Meters were planned for Phase 2.
 
 **Not in this panel yet:** sends, return tracks, a fine mode for faders.
@@ -83,12 +84,16 @@ mouse. Undo both changes before building.
 
 ### 4. In the headset
 
-The mixer opens to the left of the clip launcher; turn your head about 70 degrees, or
+The mixer opens to the left of the clip launcher; turn your head about 80 degrees, or
 pinch its grab bar and put it where you like.
 
+If you placed the mixer before it got wider, it may now overlap the clip launcher: move it
+by its grab bar, or hold a left pinch for 1.5 s to put both panels back side by side.
+
 1. Names, colors, dB values and lit buttons match Live.
-2. Touch a fader away from its cap and hold still: nothing moves. Slide: the cap follows
-   your finger, and so does Live's fader.
+2. Brush a fader: nothing moves. Press down on it away from its cap and hold still: the cap
+   turns cyan and stays put. Slide slowly for a small change, then fast for a full sweep.
+   Live's fader follows.
 3. Lift off slowly, then quickly, then drop your hand through the panel. The value should
    stay where you left it each time.
 4. Slide sideways off a fader onto the next strip, and down past the buttons: nothing else reacts.
@@ -100,5 +105,9 @@ pinch its grab bar and put it where you like.
 10. Hold a left pinch for 1.5 s away from the panels: both come back, side by side.
 
 Most useful to hear back: does a fader **grab when you want it to** and **stay put when you
-let go**? Those distances are at the top of
-[`SliderDrag.cs`](../unity/Assets/LiveVR/Scripts/Interaction/SliderDrag.cs) and easy to change.
+let go**? Two settings on **LiveVR App** change the feel:
+
+- **Fader Slow Gain** (0.35): how much of a slow finger movement counts. Lower is calmer; 1
+  makes the fader follow your finger exactly.
+- **Press Depth Mm** (6): how deep to press before a fader takes hold. It also applies to
+  tiles and buttons.

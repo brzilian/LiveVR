@@ -7,7 +7,7 @@ using UnityEngine;
 namespace LiveVR.Interaction
 {
     /// <summary>
-    /// A fader or pan slider that you touch and drag with a fingertip (see <see cref="SliderDrag"/>).
+    /// A fader or pan slider that you press and drag with one fingertip (see <see cref="SliderDrag"/>).
     ///
     /// Like PokeTarget, its surface is the local XZ plane at y = 0 facing +Y. A fader runs
     /// along +Z, a pan slider along +X. While a finger holds it, that finger belongs to it
@@ -21,7 +21,7 @@ namespace LiveVR.Interaction
         public Vector2 size = new Vector2(0.024f, 0.11f);
         public bool horizontal;
         public float min, max = 1f;
-        [Tooltip("Finger travel for the full range, meters. 0 = the drawn length, so the cap follows the finger.")]
+        [Tooltip("Finger travel for the full range, meters. 0 = the drawn length, so on a fast stroke the cap keeps up with the finger.")]
         public float dragTravel;
         [Tooltip("The value the lit column grows from, e.g. 0 for pan.")]
         public float fillFrom;
@@ -29,6 +29,10 @@ namespace LiveVR.Interaction
         public float detent = float.NaN;
         [Tooltip("How close to the detent it sticks, as a share of the full range.")]
         public float detentWidth = 0.012f;
+        [Tooltip("How far past the surface a fingertip must press to take hold, meters. 0 if the panel sits on a desk.")]
+        public float pressDepth = 0.006f;
+        [Tooltip("Share of the finger's movement that counts when it moves slowly.")]
+        public float slowGain = 0.35f;
         public float margin = 0.003f;
         public float tipRadius = 0.007f;
 
@@ -147,6 +151,8 @@ namespace LiveVR.Interaction
                     continue;
                 }
                 if (!_drags.TryGetValue(tip.Id, out var drag)) _drags[tip.Id] = drag = new SliderDrag();
+                drag.PressDepth = pressDepth;
+                drag.SlowGain = slowGain;
                 var local = transform.InverseTransformPoint(tip.Position);
                 bool inside = Mathf.Abs(local.x) <= size.x / 2f + margin && Mathf.Abs(local.z) <= size.y / 2f + margin;
                 float delta = drag.Step(now, local.y - tipRadius, inside, Along(local));

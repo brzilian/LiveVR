@@ -36,6 +36,8 @@ namespace LiveVR.UI
         [Header("Beside another panel")]
         [Tooltip("Optional: start to the left of this panel instead of straight ahead.")]
         public PanelPlacement leftOf;
+        [Tooltip("The panel's width (x) and depth (y), meters, so neighbors don't overlap.")]
+        public Vector2 size = new Vector2(0.43f, 0.3f);
 
         [Tooltip("Hold a left-hand pinch this long (not on the grab bar) to recenter. 0 turns it off.")]
         public float recenterPinchSeconds = 1.5f;
@@ -150,11 +152,15 @@ namespace LiveVR.UI
         }
 
         /// <summary>
-        /// How far round the user to turn so two panels about 43 cm wide don't overlap. Their near
-        /// edges are tilted toward the user, about 10 cm closer than their middles.
+        /// How far round the user to turn so this panel and its neighbor don't overlap. Tilted
+        /// panels come closest at the near edge of the shallower one, so measure there.
         /// </summary>
-        static float BesideDegrees(float distance) =>
-            2f * Mathf.Atan2(0.22f, Mathf.Max(0.2f, distance - 0.10f)) * Mathf.Rad2Deg + 2f;
+        float BesideDegrees(float distance)
+        {
+            float closer = Mathf.Min(size.y, leftOf.size.y) / 2f * Mathf.Cos(tiltDegrees * Mathf.PI / 180f);
+            float near = Mathf.Max(0.2f, distance - closer);
+            return (Mathf.Atan2(size.x / 2f, near) + Mathf.Atan2(leftOf.size.x / 2f, near)) * Mathf.Rad2Deg + 2f;
+        }
 
         void PlaceBeside(Transform head)
         {
