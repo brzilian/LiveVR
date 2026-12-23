@@ -155,7 +155,7 @@ namespace LiveVR.Panels
                 (rack.On ? "" : "  <color=#9AA0A8>(off)</color>") : connected ? "No rack on this track" : "");
             _rackName.color = Color.Lerp(color, Color.white, 0.25f) * dim;
 
-            bool still = connected && !Placement.IsGrabbed; // a moving panel would turn its own dials
+            bool still = connected && Still;
             float dialDim = rack.On ? dim : dim * 0.4f;     // spec: an off device dims its dials
             for (int i = 0; i < Dials; i++) UpdateDial(_dials[i], _page * Dials + i, still, color, dialDim);
 

@@ -27,7 +27,7 @@ chain, on/off switch) is Phase 2.
 | 9 to 16 | The page buttons appear when the rack shows more than eight macros. A rack with fewer than eight shows only those. |
 | Dimmed dials | Unmapped macros are half as bright. A macro that another rack controls is dimmed too and can't be turned, as in Live. If the rack is off, all its dials dim to 40% and still work. |
 | Changing rack or page mid-drag | The dial lets go, and nothing reaches the new rack. |
-| Place | Opens to the right of the clip launcher the first time. Move handle, remembered place and Recenter work as on the other panels. |
+| Place | Opens above the compact mixer the first time, or to the right of the clip launcher if **LiveVRApp > Compact Mixer** is off. Move handle, remembered place and Recenter work as on the other panels. |
 
 **Perform lock.** Nothing here is locked in Perform.
 
@@ -73,7 +73,8 @@ cp -R LiveVR-main/remote_script/LiveVR/ ~/Music/Ableton/User\ Library/Remote\ Sc
 
 ### 4. In the headset
 
-The panel opens to the right of the clip launcher. Turn your head, or move it by its handle.
+The panel opens above the mixer, to the left of the clip launcher. If you have placed it before,
+it is where you left it; hold a left pinch for 1.5 s to see the new layout.
 
 1. Rack name, macro names and values match Live.
 2. Hold a finger over a dial: the arrows and rim turn cyan. Press down and drag up, then down.

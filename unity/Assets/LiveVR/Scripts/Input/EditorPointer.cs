@@ -53,6 +53,14 @@ namespace LiveVR.Input
             }
         }
 
+        /// <summary>Where the mouse points on a panel, for panels that react to a hand nearby.</summary>
+        public static bool TryPoint(Transform surface, out Vector3 point)
+        {
+            point = default;
+            var cam = Camera.main;
+            return cam != null && OnSurface(cam, surface, out point);
+        }
+
         /// <summary>Where the mouse points on a control's surface, also past its edges.</summary>
         static bool OnSurface(Camera cam, Transform surface, out Vector3 point)
         {

@@ -146,6 +146,103 @@ namespace LiveVR.UI
             return new Vector3(Mathf.Sin(a) * r + (right ? middle : -middle), 0, Mathf.Cos(a) * r);
         }
 
+        // -- Icons, drawn on a 24 x 24 grid with y down, as in the design mockups --------
+
+        delegate void Draw(Icon icon);
+
+        /// <summary>Collects the strokes and areas of one icon.</summary>
+        sealed class Icon
+        {
+            public readonly List<Vector3> V = new List<Vector3>();
+            public readonly List<int> T = new List<int>();
+            public float Scale, Turn; // Turn in degrees, clockwise
+
+            Vector3 At(float x, float y)
+            {
+                float a = Turn * Mathf.PI / 180f, dx = x - 12f, dy = 12f - y;
+                return new Vector3(dx * Mathf.Cos(a) + dy * Mathf.Sin(a), 0, dy * Mathf.Cos(a) - dx * Mathf.Sin(a)) * Scale;
+            }
+
+            /// <summary>A straight stroke with square ends, half a line longer at each end so corners close.</summary>
+            public void Line(float x0, float y0, float x1, float y1, float line)
+            {
+                float dx = x1 - x0, dy = y1 - y0, n = Mathf.Sqrt(dx * dx + dy * dy), h = line / 2f;
+                dx *= h / n;
+                dy *= h / n;
+                Area(x0 - dx + dy, y0 - dy - dx, x1 + dx + dy, y1 + dy - dx, x1 + dx - dy, y1 + dy + dx, x0 - dx - dy, y0 - dy + dx);
+            }
+
+            /// <summary>A filled four-sided area. Corners go clockwise as seen on the screen.</summary>
+            public void Area(float ax, float ay, float bx, float by, float cx, float cy, float dx, float dy) =>
+                Quad(V, T, At(ax, ay), At(bx, by), At(cx, cy), At(dx, dy));
+        }
+
+        static Mesh Drawn(string name, float size, float turn, Draw draw) => Cached($"icon{name}:{size}:{turn}", () =>
+        {
+            var icon = new Icon { Scale = size / 24f, Turn = turn };
+            draw(icon);
+            return Build(icon.V, icon.T, name);
+        });
+
+        /// <summary>Three faders.</summary>
+        public static Mesh MixerIcon(float size) => Drawn("Mixer icon", size, 0f, i =>
+        {
+            for (int k = 0; k < 3; k++)
+            {
+                float x = 6f + 6f * k, cap = k == 0 ? 15f : k == 1 ? 8f : 12f;
+                i.Line(x, 4f, x, 20f, 1.2f);
+                i.Line(x - 1.2f, cap, x + 1.2f, cap, 3.2f);
+            }
+        });
+
+        /// <summary>A grid of clips, one of them playing.</summary>
+        public static Mesh SessionIcon(float size) => Drawn("Session icon", size, 0f, i =>
+        {
+            for (int k = 0; k < 9; k++)
+            {
+                float x = 2.75f + 7f * (k % 3), y = 4.2f + 6f * (k / 3), w = 4.5f, h = 3.6f;
+                if (k == 4)
+                {
+                    i.Area(x - 0.6f, y - 0.6f, x + w + 0.6f, y - 0.6f, x + w + 0.6f, y + h + 0.6f, x - 0.6f, y + h + 0.6f);
+                    continue;
+                }
+                i.Line(x, y, x + w, y, 1.2f);
+                i.Line(x, y + h, x + w, y + h, 1.2f);
+                i.Line(x, y, x, y + h, 1.2f);
+                i.Line(x + w, y, x + w, y + h, 1.2f);
+            }
+        });
+
+        /// <summary>A dial with its pointer.</summary>
+        public static Mesh MacrosIcon(float size) => Drawn("Macros icon", size, 0f, i =>
+        {
+            const int steps = 24;
+            for (int k = 0; k < steps; k++)
+            {
+                float a = (-138f + 276f * k / steps) * Mathf.PI / 180f, b = (-138f + 276f * (k + 1) / steps) * Mathf.PI / 180f;
+                const float r0 = 8.2f, r1 = 9.9f;
+                i.Area(12f + r1 * Mathf.Sin(a), 12.5f - r1 * Mathf.Cos(a), 12f + r1 * Mathf.Sin(b), 12.5f - r1 * Mathf.Cos(b),
+                    12f + r0 * Mathf.Sin(b), 12.5f - r0 * Mathf.Cos(b), 12f + r0 * Mathf.Sin(a), 12.5f - r0 * Mathf.Cos(a));
+            }
+            i.Line(12f, 12.5f, 15.6f, 8f, 2.2f);
+        });
+
+        /// <summary>A push pin: a tilted outline, or upright and filled when <paramref name="pinned"/>.</summary>
+        public static Mesh PinIcon(float size, bool pinned) => Drawn(pinned ? "Pinned icon" : "Pin icon", size, pinned ? 0f : 40f, i =>
+        {
+            const float line = 1.8f;
+            i.Line(8.5f, 3f, 15.5f, 3f, line);
+            i.Line(9.5f, 3f, 9.5f, 9.5f, line);
+            i.Line(14.5f, 3f, 14.5f, 9.5f, line);
+            i.Line(9.5f, 9.5f, 6.5f, 13.5f, line);
+            i.Line(14.5f, 9.5f, 17.5f, 13.5f, line);
+            i.Line(6.5f, 13.5f, 17.5f, 13.5f, line);
+            i.Line(12f, 13.5f, 12f, 21f, line);
+            if (!pinned) return;
+            i.Area(9.5f, 3f, 14.5f, 3f, 14.5f, 9.5f, 9.5f, 9.5f);
+            i.Area(9.5f, 9.5f, 14.5f, 9.5f, 17.5f, 13.5f, 6.5f, 13.5f);
+        });
+
         /// <summary>A plus sign.</summary>
         public static Mesh Plus(float size, float line) => Cached($"plus{size}:{line}", () =>
         {

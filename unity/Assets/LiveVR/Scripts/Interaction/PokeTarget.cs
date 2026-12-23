@@ -46,6 +46,8 @@ namespace LiveVR.Interaction
         public bool showBody = true;
         [Tooltip("Off: ignores touches (e.g. while Live is disconnected).")]
         public bool interactable = true;
+        [HideInInspector] public bool covered; // another panel has opened over it: ignores touches
+        [HideInInspector] public bool asleep;  // its panel is on its way into or out of the dock: ignores touches
         [Tooltip("Hover tints the block cyan. Off for tiles that show hover another way.")]
         public bool hoverTint = true;
 
@@ -107,15 +109,18 @@ namespace LiveVR.Interaction
         /// <summary>Press from a non-hand source (Editor mouse, keyboard).</summary>
         public void SetPointerPressed(bool down)
         {
-            _pointerPressed = down && interactable;
+            _pointerPressed = down && Touchable;
         }
+
+        bool Touchable => interactable && !covered && !asleep;
 
         /// <summary>True while the white press flash shows (80 ms after a press).</summary>
         public bool Flashing => Time.unscaledTime < _flashUntil;
 
         void Update()
         {
-            if (!interactable)
+            bool touchable = Touchable;
+            if (!touchable)
             {
                 _tips.Clear();
                 _pointerPressed = false;
@@ -127,7 +132,7 @@ namespace LiveVR.Interaction
             float now = Time.unscaledTime;
             foreach (var tip in Fingertips.Current)
             {
-                if (!interactable) break;
+                if (!touchable) break;
                 if (Fingertips.IsCapturedByOther(tip.Id, this)) continue; // busy dragging a fader or a panel
                 _seen.Add(tip.Id);
                 var local = transform.InverseTransformPoint(tip.Position);

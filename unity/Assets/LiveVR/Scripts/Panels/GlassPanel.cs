@@ -11,7 +11,7 @@ namespace LiveVR.Panels
     /// <summary>
     /// What every LiveVR panel shares: the smoked glass slab with its light edge, the title
     /// row (name, workspace, connection status), the move handle below the near edge, window
-    /// arrows, remembered placement, and dimming while Live is away.
+    /// arrows, remembered placement, dimming while Live is away, and shrinking into the dock.
     ///
     /// A panel lies in its local XZ plane, tops of tiles at y = 0 facing +Y, reading from the
     /// far edge (+Z) toward the user.
@@ -27,11 +27,18 @@ namespace LiveVR.Panels
         public GlassPanel leftOf;
         [Tooltip("Optional: on first use, open to the right of this panel.")]
         public GlassPanel rightOf;
+        [Tooltip("Optional: on first use, open above this panel, clear of its far edge.")]
+        public GlassPanel aboveOf;
+        [Tooltip("Optional: on first use, open below this panel, clear of its move handle.")]
+        public GlassPanel belowOf;
 
         protected const float Pad = 0.014f, TopPad = 0.009f, BottomPad = 0.010f, TitleRow = 0.012f, TitleGap = 0.006f, HeaderRow = 0.009f;
         protected const float NavButtonW = 0.022f, NavGap = 0.006f;
         protected const float GlassThickness = 0.004f, TileThickness = 0.012f;
         protected const float GlassTop = -TileThickness;
+
+        const float BelowGap = 0.010f; // more than Clearance, so the handle's hint fits too
+        const float ShowSeconds = 0.28f, ShrunkTo = 0.08f, EdgeLine = 0.0008f;
 
         static readonly Color Amber = new Color(1f, 0.69f, 0.23f);
 
@@ -41,40 +48,162 @@ namespace LiveVR.Panels
         protected PokeTarget[] Targets = new PokeTarget[0];
         protected readonly List<(PanelButton button, int dTracks, int dScenes)> Nav = new List<(PanelButton, int, int)>();
 
-        MeshRenderer _edge;
+        /// <summary>Every panel that is showing.</summary>
+        public static readonly List<GlassPanel> All = new List<GlassPanel>();
+
+        readonly MeshRenderer[] _edge = new MeshRenderer[4]; // far, near, left, right
         TextMeshPro _status;
         MoveHandle _handle;
 
         public PanelPlacement Placement { get; private set; }
+        /// <summary>The slab itself.</summary>
+        public Renderer Glass { get; private set; }
+        /// <summary>The far right corner at full size, from the panel's origin.</summary>
+        public Vector3 Corner => new Vector3(Width / 2f, 0, Depth / 2f);
+        /// <summary>1, or less while another panel has opened over this one (see <see cref="PanelCover"/>).</summary>
+        public float CoverDim { get; set; } = 1f;
+        /// <summary>Off: hidden in the dock.</summary>
+        public bool Shown { get; private set; } = true;
+
+        /// <summary>Where the title, status and arrows go: the panel itself unless a panel shows them only sometimes.</summary>
+        protected virtual Transform Controls => transform;
+        /// <summary>The far edge while nobody uses the panel, from its origin.</summary>
+        protected virtual float RestFar => Depth / 2f;
+        /// <summary>Draws the edge in cyan: a hand is using the panel.</summary>
+        protected bool Focused;
+
+        bool _moving, _startHidden;
+        float _show = 1f; // 0 shrunk into its icon, 1 in place
+        Transform _icon;
+        Vector3 _homePosition;
+        Quaternion _homeRotation;
+
+        /// <summary>Not being carried, shown or hidden: a panel on the move would drag its own faders.</summary>
+        protected bool Still => !_moving && !_startHidden && Placement != null && !Placement.IsGrabbed;
+
+        void OnEnable() => All.Add(this);
+
+        protected virtual void OnDisable() => All.Remove(this);
+
+        /// <summary>Hidden from the start. The panel still sets itself up and finds its place first, unseen.</summary>
+        public void StartHidden()
+        {
+            Shown = false;
+            _startHidden = true;
+            transform.localScale = new Vector3(0.001f, 0.001f, 0.001f);
+        }
+
+        /// <summary>Shrinks the panel into its dock icon, or brings it back to its place.</summary>
+        public void SetShown(bool show, Transform icon)
+        {
+            if (show == Shown) return;
+            if (_startHidden)
+            {
+                _startHidden = false;
+                Shown = true;
+                transform.localScale = new Vector3(1f, 1f, 1f);
+                return;
+            }
+            if (Placement == null || !Placement.IsPlaced)
+            {
+                StartHidden();
+                return;
+            }
+            Shown = show;
+            _icon = icon;
+            if (!_moving)
+            {
+                if (show)
+                {
+                    Placement.enabled = true; // takes note of a recenter it missed
+                    gameObject.SetActive(true);
+                }
+                _homePosition = transform.position;
+                _homeRotation = transform.rotation;
+                _show = show ? 0f : 1f;
+                _moving = true;
+                Placement.enabled = false; // lets go of the handle, too
+            }
+            Animate();
+        }
+
+        void LateUpdate()
+        {
+            if (_startHidden && Placement != null && Placement.IsPlaced)
+            {
+                _startHidden = false;
+                transform.localScale = new Vector3(1f, 1f, 1f);
+                Placement.enabled = false;
+                gameObject.SetActive(false);
+                return;
+            }
+            if (!_moving) return;
+            _show = Mathf.Clamp01(_show + (Shown ? 1f : -1f) * Time.unscaledDeltaTime / ShowSeconds);
+            Animate();
+            if (_show != (Shown ? 1f : 0f)) return;
+
+            _moving = false;
+            transform.SetPositionAndRotation(_homePosition, _homeRotation);
+            transform.localScale = new Vector3(1f, 1f, 1f);
+            if (Shown) Placement.enabled = true;
+            else gameObject.SetActive(false);
+        }
+
+        void Animate()
+        {
+            float t = _show * _show * (3f - 2f * _show), s = Mathf.Lerp(ShrunkTo, 1f, t);
+            transform.SetPositionAndRotation(Vector3.Lerp(_icon.position, _homePosition, t), _homeRotation);
+            transform.localScale = new Vector3(s, s, s);
+        }
 
         /// <summary>Builds the glass and the title row (set Width and Depth first). Returns z below the title.</summary>
         protected float BuildChrome(string title, float left, float z)
         {
-            BuildGlass();
+            BuildFrame();
 
             float titleZ = z - TitleRow / 2f;
-            Look.Label(transform, "Title", new Vector3(left + 0.06f, GlassTop, titleZ), new Vector2(0.12f, TitleRow),
+            Look.Label(Controls, "Title", new Vector3(left + 0.06f, GlassTop, titleZ), new Vector2(0.12f, TitleRow),
                 S.LabelCap, TextAlignmentOptions.Left, Look.Text).text =
                 $"{title}  <color=#9AA0A8>{(workspace == WorkspaceKind.Perform ? "Perform" : "Produce")}</color>";
-            _status = Look.Label(transform, "Status", new Vector3(Width / 2f - Pad - 0.08f, GlassTop, titleZ),
+            _status = Look.Label(Controls, "Status", new Vector3(Width / 2f - Pad - 0.08f, GlassTop, titleZ),
                 new Vector2(0.16f, TitleRow), S.LabelCap * 0.8f, TextAlignmentOptions.Right, Look.TextDim);
-            _handle = MoveHandle.Create(transform, new Vector3(0, GlassTop, -Depth / 2f - MoveHandle.FromEdge));
             return z - TitleRow - TitleGap;
         }
 
-        void BuildGlass()
+        /// <summary>The glass, its light edge and the move handle (set Width and Depth first).</summary>
+        protected void BuildFrame()
         {
             var slab = GameObject.CreatePrimitive(PrimitiveType.Cube);
             slab.name = "Glass";
             Destroy(slab.GetComponent<Collider>()); // the Editor mouse pointer should hit tiles, not glass
             slab.transform.SetParent(transform, false);
-            slab.transform.localScale = new Vector3(Width, GlassThickness, Depth);
-            slab.transform.localPosition = new Vector3(0, GlassTop - GlassThickness / 2f - 0.0005f, 0);
             var r = slab.GetComponent<Renderer>();
             if (Look.GlassMaterial != null) r.sharedMaterial = Look.GlassMaterial;
             else if (Look.Solid != null) r.sharedMaterial = Look.Solid; // no glass material: an opaque dark slab
             Look.SetColor(r, Look.GlassMaterial != null ? Look.Glass : new Color(0.07f, 0.07f, 0.08f));
-            _edge = Look.Shape(transform, "Edge", ShapeMesh.Frame(Width, Depth, 0.0008f), Look.Edge * 0.8f, GlassTop + 0.0002f);
+            Glass = r;
+            for (int i = 0; i < 4; i++) _edge[i] = Look.Shape(transform, "Edge", ShapeMesh.Box(1f, 1f), Look.Edge * 0.8f);
+            _handle = MoveHandle.Create(transform, Vector3.zero);
+            SetExtent(Depth / 2f, -Depth / 2f);
+        }
+
+        /// <summary>Sizes the glass to reach from its far to its near edge. The handle follows the near one.</summary>
+        protected void SetExtent(float far, float near)
+        {
+            float middle = (far + near) / 2f, depth = far - near, y = GlassTop + 0.0002f, side = (Width - EdgeLine) / 2f;
+            Glass.transform.localScale = new Vector3(Width, GlassThickness, depth);
+            Glass.transform.localPosition = new Vector3(0, GlassTop - GlassThickness / 2f - 0.0005f, middle);
+            SetEdge(0, new Vector3(0, y, far - EdgeLine / 2f), Width, EdgeLine);
+            SetEdge(1, new Vector3(0, y, near + EdgeLine / 2f), Width, EdgeLine);
+            SetEdge(2, new Vector3(-side, y, middle), EdgeLine, depth);
+            SetEdge(3, new Vector3(side, y, middle), EdgeLine, depth);
+            _handle.transform.localPosition = new Vector3(0, GlassTop, near - MoveHandle.FromEdge);
+        }
+
+        void SetEdge(int i, Vector3 at, float w, float d)
+        {
+            _edge[i].transform.localPosition = at;
+            _edge[i].transform.localScale = new Vector3(w, 1f, d);
         }
 
         /// <summary>Makes the panel movable and remembers its place under this id. Call after BuildChrome.</summary>
@@ -100,7 +229,7 @@ namespace LiveVR.Panels
         protected void AddNav(string name, float x0, float z, Mesh icon, int dTracks, int dScenes, int index)
         {
             float x = x0 + NavButtonW / 2f + index * (NavButtonW + NavGap);
-            var b = PanelButton.Create(transform, name, new Vector3(x, 0, z), new Vector2(NavButtonW, S.Button));
+            var b = PanelButton.Create(Controls, name, new Vector3(x, 0, z), new Vector2(NavButtonW, S.Button));
             b.WithIcon(icon);
             b.Clicked += () => live.MoveRing(dTracks, dScenes);
             Nav.Add((b, dTracks, dScenes));
@@ -112,11 +241,14 @@ namespace LiveVR.Panels
             // Here and not in Start, because the panels start in any order.
             if (Placement != null && leftOf != null) Placement.leftOf = leftOf.Placement;
             if (Placement != null && rightOf != null) Placement.rightOf = rightOf.Placement;
+            if (Placement != null) Attach();
+            foreach (var t in Targets) t.asleep = _moving || _startHidden; // small, it could end up right under the finger
             foreach (var t in Targets) t.tap.pressDepth = pressDepth; // tunable while playing
 
             bool grabbed = Placement != null && Placement.IsGrabbed;
-            Look.SetColor(_edge, grabbed ? Look.Cyan : Look.Edge * 0.8f);
+            foreach (var e in _edge) Look.SetColor(e, grabbed || Focused ? Look.Cyan : Look.Edge * 0.8f);
 
+            if (_status == null) return CoverDim;
             if (connected)
             {
                 _status.text = $"<color=#5BD17A>Live</color>   {live.Tempo:0.0} BPM";
@@ -127,7 +259,25 @@ namespace LiveVR.Panels
                 _status.text = "Reconnecting to Live...";
                 _status.color = Amber;
             }
-            return connected ? 1f : 0.4f; // spec: on a drop, panels dim to 40% and ignore touches
+            return (connected ? 1f : 0.4f) * CoverDim; // spec: on a drop, panels dim to 40% and ignore touches
+        }
+
+        /// <summary>Tells the placement where this panel goes when it stands above or below another.</summary>
+        void Attach()
+        {
+            if (aboveOf != null && aboveOf.Placement != null)
+            {
+                float room = aboveOf.RestFar + MoveHandle.Clearance;
+                Placement.attachTo = aboveOf.Placement;
+                Placement.attachAt = room + Depth / 2f;
+                // The pair lines up with the far edge of the panel beside it, so this one isn't out of reach.
+                if (aboveOf.leftOf != null) aboveOf.Placement.slide = Mathf.Max(0f, room + Depth - aboveOf.leftOf.Depth / 2f);
+            }
+            else if (belowOf != null && belowOf.Placement != null)
+            {
+                Placement.attachTo = belowOf.Placement;
+                Placement.attachAt = -(belowOf.Depth / 2f + MoveHandle.Clearance + BelowGap + Depth / 2f);
+            }
         }
 
         protected void UpdateNav(bool connected, float dim)

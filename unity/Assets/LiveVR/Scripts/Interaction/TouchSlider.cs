@@ -37,6 +37,7 @@ namespace LiveVR.Interaction
         public float tipRadius = 0.007f;
 
         public bool interactable = true;
+        [HideInInspector] public bool covered; // another panel has opened over it: ignores touches
         public Color color = Color.white;
         public float dim = 1f;
 
@@ -134,7 +135,7 @@ namespace LiveVR.Interaction
 
         void Update()
         {
-            if (!interactable)
+            if (!interactable || covered)
             {
                 if (IsHeld)
                 {
@@ -227,7 +228,7 @@ namespace LiveVR.Interaction
 
         public void PointerDown(Vector3 world)
         {
-            if (!interactable || IsHeld) return;
+            if (!interactable || covered || IsHeld) return;
             _pointer = true;
             _pointerAt = Along(transform.InverseTransformPoint(world));
             Begin();

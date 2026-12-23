@@ -13,3 +13,5 @@ tools/tap-sim/bin/
 tools/tap-sim/obj/
 tools/slider-check/bin/
 tools/slider-check/obj/
+tools/hover-check/bin/
+tools/hover-check/obj/
