@@ -12,12 +12,13 @@ namespace LiveVR.Panels
     /// The clip launcher (Session mode, spec SES-1 to SES-6): an 8-track by 8-scene window
     /// onto Live's Session view, on a smoked glass panel.
     ///
-    ///   Session · Perform                          Live 120.0 BPM   [grab bar]
+    ///   Session · Perform                                     Live 120.0 BPM
     ///   Drums    Bass     Keys    ...                                 Scenes
     ///   [clip]   [clip]   [clip]  ...                                 [scene 1]
     ///   ...                                                           ...
     ///   [stop]   [stop]   [stop]  ...                                 [stop all]
     ///   [<<] [<] [>] [>>]    Tracks 1-8 of 12 · Scenes 1-8 of 20     [^^] [^] [v] [vv]
+    ///                        (=== move handle ===)
     ///
     /// Tap a clip to launch it with Live's launch quantization, tap a scene to launch the
     /// row, tap a track's stop button to stop it. The arrows move the window by one track

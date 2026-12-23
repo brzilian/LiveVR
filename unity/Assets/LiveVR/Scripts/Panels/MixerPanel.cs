@@ -12,7 +12,7 @@ namespace LiveVR.Panels
     /// The mixer (Mix mode, spec MIX-1 to MIX-3 without sends): one strip for each of the
     /// eight tracks the clip launcher shows, and the master.
     ///
-    ///   Mix · Perform                              Live 120.0 BPM   [grab bar]
+    ///   Mix · Perform                                         Live 120.0 BPM
     ///   Drums    Bass     Keys    ...                                  Master
     ///   C        20L      C                                            pan, as text
     ///   [--|--]  [-|---]  [--|--]                                      pan slider
@@ -21,6 +21,7 @@ namespace LiveVR.Panels
     ///   [M][S]   [M][S]   [M][S]
     ///   [arm][stop] ...
     ///   [&lt;&lt;] [&lt;] [&gt;] [&gt;&gt;]    Tracks 1-8 of 12
+    ///                        (=== move handle ===)
     ///
     /// Press down on a fader anywhere with one finger and slide. The arrows
     /// move the same window as the clip launcher's, so both always show the same tracks.

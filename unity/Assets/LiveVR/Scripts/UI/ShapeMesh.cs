@@ -106,6 +106,46 @@ namespace LiveVR.UI
             return Build(v, t, "Disc");
         });
 
+        /// <summary>A bar with round ends, <paramref name="w"/> long in all.</summary>
+        public static Mesh Pill(float w, float d, int segments = 32) => Cached($"pill{w}:{d}:{segments}", () =>
+        {
+            var v = new List<Vector3> { Vector3.zero }; var t = new List<int>();
+            for (int i = 0; i < PillPoints(segments); i++)
+            {
+                v.Add(PillPoint(w, d, i, segments));
+                t.Add(0); t.Add(i + 1); t.Add((i + 1) % PillPoints(segments) + 1);
+            }
+            return Build(v, t, "Pill");
+        });
+
+        /// <summary>The outline of a <see cref="Pill"/>, drawn inside its edge.</summary>
+        public static Mesh PillFrame(float w, float d, float line, int segments = 32) => Cached($"pillframe{w}:{d}:{line}:{segments}", () =>
+        {
+            var v = new List<Vector3>(); var t = new List<int>();
+            int n = PillPoints(segments);
+            for (int i = 0; i < n; i++)
+            {
+                v.Add(PillPoint(w - 2f * line, d - 2f * line, i, segments));
+                v.Add(PillPoint(w, d, i, segments));
+                int k = i * 2, next = (i + 1) % n * 2;
+                t.Add(k); t.Add(k + 1); t.Add(next + 1);
+                t.Add(k); t.Add(next + 1); t.Add(next);
+            }
+            return Build(v, t, "PillFrame");
+        });
+
+        // Clockwise seen from +Y: the right end's half circle, then the left end's.
+        static int PillPoints(int segments) => segments + 2;
+
+        static Vector3 PillPoint(float w, float d, int i, int segments)
+        {
+            int half = segments / 2;
+            bool right = i <= half;
+            float a = (right ? i : i - 1) * Mathf.PI / half;
+            float r = d / 2f, middle = (w - d) / 2f;
+            return new Vector3(Mathf.Sin(a) * r + (right ? middle : -middle), 0, Mathf.Cos(a) * r);
+        }
+
         /// <summary>A plus sign.</summary>
         public static Mesh Plus(float size, float line) => Cached($"plus{size}:{line}", () =>
         {
