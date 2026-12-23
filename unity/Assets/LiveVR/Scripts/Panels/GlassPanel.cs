@@ -25,6 +25,8 @@ namespace LiveVR.Panels
         public float pressDepth = 0.006f;
         [Tooltip("Optional: on first use, open to the left of this panel.")]
         public GlassPanel leftOf;
+        [Tooltip("Optional: on first use, open to the right of this panel.")]
+        public GlassPanel rightOf;
 
         protected const float Pad = 0.014f, TopPad = 0.009f, BottomPad = 0.010f, TitleRow = 0.012f, TitleGap = 0.006f, HeaderRow = 0.009f;
         protected const float NavButtonW = 0.022f, NavGap = 0.006f;
@@ -109,6 +111,7 @@ namespace LiveVR.Panels
         {
             // Here and not in Start, because the panels start in any order.
             if (Placement != null && leftOf != null) Placement.leftOf = leftOf.Placement;
+            if (Placement != null && rightOf != null) Placement.rightOf = rightOf.Placement;
             foreach (var t in Targets) t.tap.pressDepth = pressDepth; // tunable while playing
 
             bool grabbed = Placement != null && Placement.IsGrabbed;

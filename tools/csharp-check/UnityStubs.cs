@@ -10,7 +10,7 @@ namespace UnityEngine {
   public class Behaviour : Component { public bool enabled; public bool isActiveAndEnabled; }
   public class MonoBehaviour : Behaviour { }
   public class GameObject : Object { public GameObject(string n){} public Transform transform; public T AddComponent<T>() where T:Component => default; public T GetComponent<T>() => default; public bool activeInHierarchy; public void SetActive(bool on){} public static GameObject CreatePrimitive(PrimitiveType t)=>null; }
-  public enum PrimitiveType { Cube }
+  public enum PrimitiveType { Cube, Cylinder }
   public class Transform : Component { public Vector3 position, localPosition, localScale; public Quaternion rotation, localRotation; public Vector3 forward, up;
     public void SetParent(Transform p, bool w){} public Vector3 InverseTransformPoint(Vector3 p)=>p; public void SetPositionAndRotation(Vector3 p, Quaternion q){} }
   public struct Vector2 { public float x,y; public Vector2(float x,float y){this.x=x;this.y=y;} public static Vector2 zero; public static implicit operator Vector3(Vector2 v)=>new Vector3(v.x,v.y,0); }

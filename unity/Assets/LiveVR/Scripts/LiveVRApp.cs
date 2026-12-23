@@ -12,7 +12,7 @@ namespace LiveVR
     /// scene with the Meta camera rig, passthrough and hand tracking, and press Play.
     ///
     /// It connects to the bridge and the LiveVR Remote Script, and opens the workspace's
-    /// panels: the clip launcher and the mixer. Device macros come next.
+    /// panels: the clip launcher, the mixer and the device macros.
     /// Use it instead of SpikeRig (turn the SpikeRig GameObject off, or use another scene):
     /// both open the same network ports.
     /// </summary>
@@ -29,11 +29,12 @@ namespace LiveVR
         [Header("Panels")]
         public bool showClipLauncher = true;
         public bool showMixer = true;
+        public bool showMacros = true;
         [Tooltip("Pan sliders on the mixer. The spec keeps pan for Produce; untick to match it.")]
         public bool mixerPan = true;
-        [Tooltip("Fader feel: how much of a slow finger movement counts. Lower = finer and calmer, 1 = the fader follows your finger exactly. Fast strokes always count in full.")]
+        [Tooltip("Fader and macro dial feel: how much of a slow finger movement counts. Lower = finer and calmer, 1 = the fader follows your finger exactly. Fast strokes always count in full.")]
         [Range(0.1f, 1f)] public float faderSlowGain = 0.35f;
-        [Tooltip("How far past a tile a fingertip must go to press a tile or button or take hold of a fader, mm. Use 0 if you rest the panel on a desk.")]
+        [Tooltip("How far past a tile a fingertip must go to press a tile or button or take hold of a fader or dial, mm. Use 0 if you rest the panel on a desk.")]
         [Range(0f, 15f)] public float pressDepthMm = 6f;
 
         [Header("Hand tracking (applied at start)")]
@@ -57,6 +58,7 @@ namespace LiveVR
         IsdkHandFingertips _hands;
         ClipLauncherPanel _clips;
         MixerPanel _mixer;
+        MacrosPanel _macros;
 
         public LiveClient Live => _live;
 
@@ -157,9 +159,16 @@ namespace LiveVR
                 _mixer.showPan = mixerPan;
                 _mixer.leftOf = _clips;
             }
+            if (showMacros)
+            {
+                _macros = OpenPanel<MacrosPanel>("Device macros");
+                _macros.rightOf = _clips;
+                if (_clips == null) _macros.rightOf = _mixer;
+            }
 
             GlassPanel panel = _clips;
             if (panel == null) panel = _mixer;
+            if (panel == null) panel = _macros;
             if (showReadout && panel != null)
             {
                 var go = new GameObject("Latency readout");
@@ -196,6 +205,11 @@ namespace LiveVR
             {
                 _mixer.pressDepth = pressDepthMm / 1000f;
                 _mixer.slowGain = faderSlowGain;
+            }
+            if (_macros != null)
+            {
+                _macros.pressDepth = pressDepthMm / 1000f;
+                _macros.slowGain = faderSlowGain;
             }
             // Lets you switch workspace from the Inspector while playing, until the palm menu exists.
             Workspace.Current = workspace;

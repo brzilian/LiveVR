@@ -4,8 +4,8 @@ A Meta Quest 3 mixed reality controller for Ableton Live 12 on a Mac: hand-track
 pads, clip tiles and dials floating in your room, over home Wi-Fi.
 
 Phase 0 (the latency spike) and the Phase 1 tap spike are done. Phase 1 is now
-building the MVP panels: the [clip launcher](docs/clip-launcher.md) and the
-[mixer](docs/mixer.md) so far.
+building the MVP panels: the [clip launcher](docs/clip-launcher.md), the [mixer](docs/mixer.md) and
+the [device macros](docs/macros.md) so far.
 
 ## How it fits together
 
@@ -36,10 +36,10 @@ building the MVP panels: the [clip launcher](docs/clip-launcher.md) and the
 | Folder | What it is |
 | --- | --- |
 | [`bridge/`](bridge/) | Mac bridge app: UDP notes to IAC MIDI, discovery, clock pings, stuck-note protection, CSV latency log |
-| [`remote_script/LiveVR/`](remote_script/LiveVR/) | Live 12 Remote Script: OSC in and out, the 8x8 session ring (clips, tracks, scenes, loop progress), launch and stop, ring banking, mixer and meters, Perform edit lock |
-| [`unity/Assets/LiveVR/`](unity/Assets/LiveVR/) | Unity scripts. `LiveVRApp` runs the app (clip launcher and mixer panels); `SpikeRig` is the Phase 0 test rig with four drum pads, a 4x4 clip window and a latency readout |
+| [`remote_script/LiveVR/`](remote_script/LiveVR/) | Live 12 Remote Script: OSC in and out, the 8x8 session ring (clips, tracks, scenes, loop progress), launch and stop, ring banking, mixer and meters, the selected rack's macros, Perform edit lock |
+| [`unity/Assets/LiveVR/`](unity/Assets/LiveVR/) | Unity scripts. `LiveVRApp` runs the app (clip launcher, mixer and device macros panels); `SpikeRig` is the Phase 0 test rig with four drum pads, a 4x4 clip window and a latency readout |
 | [`tools/`](tools/) | `fake_headset.py` (test without the Quest), `osc_probe.py` (test the Remote Script), `analyze_latency.py` (gate verdict from a log), a compile check for the Unity scripts, `tap-sim` (tap detection simulator), `slider-check` (fader gesture checks) |
-| [`docs/`](docs/) | [Setup and test steps](docs/setup.md), [latency measurement plan](docs/phase0-latency-plan.md), [Phase 1 tap spike and retest steps](docs/phase1-tap-spike.md), [clip launcher panel](docs/clip-launcher.md), [mixer panel](docs/mixer.md) |
+| [`docs/`](docs/) | [Setup and test steps](docs/setup.md), [latency measurement plan](docs/phase0-latency-plan.md), [Phase 1 tap spike and retest steps](docs/phase1-tap-spike.md), [clip launcher panel](docs/clip-launcher.md), [mixer panel](docs/mixer.md), [device macros panel](docs/macros.md) |
 
 ## Quick start
 
