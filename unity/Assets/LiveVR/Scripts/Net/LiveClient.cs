@@ -51,6 +51,26 @@ namespace LiveVR.Net
             public bool HasFader => Volume >= 0f;
         }
 
+        /// <summary>The rack whose macros the script reports: the one selected in Live.</summary>
+        public struct RackInfo
+        {
+            public int Id;          // changes whenever another rack is shown
+            public int MacroCount;  // 1..16; 0: no rack to show
+            public string Track, Name;
+            public int Rgb;         // the track's color
+            public bool On;
+            public bool Exists => MacroCount > 0;
+        }
+
+        public struct MacroInfo
+        {
+            public float Value;     // 0..1
+            public string Text;     // Live's own, e.g. "64" or "1.20 kHz"
+            public string Name;
+            public bool Enabled;    // false: another rack's macro controls it
+            public bool Mapped;     // false: it moves nothing
+        }
+
         public struct SceneInfo
         {
             public string Name;
@@ -80,6 +100,10 @@ namespace LiveVR.Net
         public float[] Meters { get; private set; }
         /// <summary>Track index for mixer commands to the master.</summary>
         public const int Master = -1;
+
+        public RackInfo Rack { get; private set; }
+        public const int MaxMacros = 16;
+        public MacroInfo[] Macros { get; } = new MacroInfo[MaxMacros];
 
         // Older readers (the Phase 0 SpikeRig HUD and tiles).
         public string[] TrackNames { get; private set; }
@@ -166,6 +190,11 @@ namespace LiveVR.Net
         public void SetMute(int track, bool on) => Send("/livevr/mixer/mute", track, on ? 1 : 0);
         public void SetSolo(int track, bool on) => Send("/livevr/mixer/solo", track, on ? 1 : 0);
         public void SetArm(int track, bool on) => Send("/livevr/mixer/arm", track, on ? 1 : 0);
+
+        /// <summary>Turns a macro, 0..1. The script ignores it if Live shows another rack by now.</summary>
+        public void SetMacro(int rackId, int macro, float value) => Send("/livevr/macro/set", rackId, macro, value);
+        /// <summary>Selects the next (1) or previous (-1) rack in the set, in Live too.</summary>
+        public void MoveRack(int step) => Send("/livevr/rack/move", step);
 
         public void Play() => Send("/livevr/transport/play");
         public void Stop() => Send("/livevr/transport/stop");
@@ -300,6 +329,33 @@ namespace LiveVR.Net
                 case "/livevr/meters":
                     for (int i = 0; i <= width; i++) Meters[i] = Osc.Float(a, i, -1f);
                     break;
+                case "/livevr/rack":
+                    // Sent again every second, so only another id clears the macros.
+                    if (Osc.Int(a, 0) != Rack.Id) Array.Clear(Macros, 0, MaxMacros);
+                    Rack = new RackInfo
+                    {
+                        Id = Osc.Int(a, 0),
+                        MacroCount = Mathf.Clamp(Osc.Int(a, 1), 0, MaxMacros),
+                        Track = Osc.Str(a, 2),
+                        Name = Osc.Str(a, 3),
+                        Rgb = Osc.Int(a, 4, -1),
+                        On = Osc.Int(a, 5) != 0,
+                    };
+                    break;
+                case "/livevr/macro":
+                {
+                    int i = Osc.Int(a, 1);
+                    if (Osc.Int(a, 0) != Rack.Id || i < 0 || i >= MaxMacros) break;
+                    Macros[i] = new MacroInfo
+                    {
+                        Value = Osc.Float(a, 2),
+                        Text = Osc.Str(a, 3),
+                        Name = Osc.Str(a, 4),
+                        Enabled = Osc.Int(a, 5) != 0,
+                        Mapped = Osc.Int(a, 6) != 0,
+                    };
+                    break;
+                }
                 case "/livevr/scene":
                 {
                     int r = Osc.Int(a, 0);

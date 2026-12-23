@@ -35,6 +35,8 @@ namespace LiveVR.UI
         [Header("Beside another panel")]
         [Tooltip("Optional: start to the left of this panel instead of straight ahead.")]
         public PanelPlacement leftOf;
+        [Tooltip("Optional: start to the right of this panel. Left Of wins if both are set.")]
+        public PanelPlacement rightOf;
         [Tooltip("The panel's width (x) and depth (y), meters, so neighbors don't overlap.")]
         public Vector2 size = new Vector2(0.43f, 0.3f);
 
@@ -53,6 +55,10 @@ namespace LiveVR.UI
         Vector3 _targetPos;
         Quaternion _targetRot;
 
+        PanelPlacement Neighbor => leftOf != null ? leftOf : rightOf;
+        /// <summary>Which way round the user this panel lies from its neighbor: -1 left, 1 right.</summary>
+        float Side => leftOf != null ? -1f : 1f;
+
         string Key => $"LiveVR.Panel.{panelId}.{Workspace.Id}";
 
         void Update()
@@ -65,8 +71,8 @@ namespace LiveVR.UI
                 if (Time.timeSinceLevelLoad < 1f) return; // let tracking settle
                 if (!Restore(head))
                 {
-                    if (leftOf == null) PlaceInFront(head);
-                    else if (leftOf._placed) PlaceBeside(head); // it may have been moved: go where it is
+                    if (Neighbor == null) PlaceInFront(head);
+                    else if (Neighbor._placed) PlaceBeside(head); // it may have been moved: go where it is
                     else return;
                 }
                 _placed = true;
@@ -147,7 +153,7 @@ namespace LiveVR.UI
             var flat = Vector3.ProjectOnPlane(head.forward, Vector3.up);
             if (flat.sqrMagnitude < 1e-4f) flat = Vector3.forward;
             flat.Normalize();
-            if (leftOf != null) flat = Quaternion.Euler(0, -BesideDegrees(distance), 0) * flat;
+            if (Neighbor != null) flat = Quaternion.Euler(0, Side * BesideDegrees(distance), 0) * flat;
             var pos = head.position + flat * distance - Vector3.up * belowEyes;
             float tilt = hands != null && hands.HasHands ? tiltDegrees : 70f; // steeper in the Editor so the mouse can reach
             transform.SetPositionAndRotation(pos, Quaternion.LookRotation(flat, Vector3.up) * Quaternion.Euler(-tilt, 0, 0));
@@ -159,17 +165,17 @@ namespace LiveVR.UI
         /// </summary>
         float BesideDegrees(float distance)
         {
-            float closer = Mathf.Min(size.y, leftOf.size.y) / 2f * Mathf.Cos(tiltDegrees * Mathf.PI / 180f);
+            float closer = Mathf.Min(size.y, Neighbor.size.y) / 2f * Mathf.Cos(tiltDegrees * Mathf.PI / 180f);
             float near = Mathf.Max(0.2f, distance - closer);
-            return (Mathf.Atan2(size.x / 2f, near) + Mathf.Atan2(leftOf.size.x / 2f, near)) * Mathf.Rad2Deg + 2f;
+            return (Mathf.Atan2(size.x / 2f, near) + Mathf.Atan2(Neighbor.size.x / 2f, near)) * Mathf.Rad2Deg + 2f;
         }
 
         void PlaceBeside(Transform head)
         {
-            var from = leftOf.transform.position - head.position;
+            var from = Neighbor.transform.position - head.position;
             float flat = Vector3.ProjectOnPlane(from, Vector3.up).magnitude;
-            var turn = Quaternion.Euler(0, -BesideDegrees(flat), 0);
-            transform.SetPositionAndRotation(head.position + turn * from, turn * leftOf.transform.rotation);
+            var turn = Quaternion.Euler(0, Side * BesideDegrees(flat), 0);
+            transform.SetPositionAndRotation(head.position + turn * from, turn * Neighbor.transform.rotation);
         }
 
         void OnDisable()

@@ -48,7 +48,8 @@ namespace LiveVR.Interaction
         public bool IsHeld => _finger >= 0 || _pointer;
         public bool IsHovered { get; private set; }
 
-        const float Thickness = 0.012f, Lift = 0.004f, CapLength = 0.009f, GrooveWidth = 0.010f, End = 0.005f;
+        protected const float Thickness = 0.012f, Lift = 0.004f;
+        const float CapLength = 0.009f, GrooveWidth = 0.010f, End = 0.005f;
         // Live's report trails the finger by a tick and a round trip. Ignore it that long after letting go.
         const float SettleSeconds = 0.4f;
 
@@ -66,6 +67,13 @@ namespace LiveVR.Interaction
         float DragLength => dragTravel > 0f ? dragTravel : Length;
 
         void Start()
+        {
+            Build();
+            Draw();
+        }
+
+        /// <summary>Makes the parts. A control that looks different but moves the same way overrides this and Draw.</summary>
+        protected virtual void Build()
         {
             // The block, also what the Editor's mouse pointer hits.
             _body = Block("Block", new Vector3(size.x, Thickness - Lift, size.y), out var body);
@@ -87,12 +95,11 @@ namespace LiveVR.Interaction
                 : new Vector3(size.x * 0.85f, Lift, CapLength), out _cap);
             var hit = _cap.GetComponent<Collider>();
             if (hit != null) Destroy(hit); // the block's collider is enough for the mouse
-            Draw();
         }
 
-        Renderer Block(string name, Vector3 scale, out Transform t)
+        protected Renderer Block(string name, Vector3 scale, out Transform t, PrimitiveType shape = PrimitiveType.Cube)
         {
-            var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            var cube = GameObject.CreatePrimitive(shape);
             cube.name = name;
             t = cube.transform;
             t.SetParent(transform, false);
@@ -102,7 +109,7 @@ namespace LiveVR.Interaction
             return r;
         }
 
-        MeshRenderer Flat(string name, Mesh mesh, float above) => Look.Shape(transform, name, mesh, Look.Outline, -Lift + above);
+        protected MeshRenderer Flat(string name, Mesh mesh, float above) => Look.Shape(transform, name, mesh, Look.Outline, -Lift + above);
 
         Vector3 Axis(float v) => horizontal ? new Vector3(v, 0, 0) : new Vector3(0, 0, v);
         float Along(Vector3 local) => horizontal ? local.x : local.z;
@@ -239,7 +246,7 @@ namespace LiveVR.Interaction
             if (_pointer) Finish();
         }
 
-        void Draw()
+        protected virtual void Draw()
         {
             if (_cap == null) return;
             float at = Offset(Value), from = Offset(fillFrom);

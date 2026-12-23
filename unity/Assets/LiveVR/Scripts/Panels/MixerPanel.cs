@@ -44,70 +44,10 @@ namespace LiveVR.Panels
         const float ZeroDb = 0.85f;        // Live's fader position for 0 dB
         const float MeterHot = 0.85f;      // the column turns yellow above this
         const float MeterFallPerSecond = 1.5f;
-        const float SendInterval = 1f / 30f, ResendAfter = 0.1f;
 
         static readonly Color MuteYellow = new Color(0.95f, 0.78f, 0.20f);
         static readonly Color SoloBlue = new Color(0.27f, 0.55f, 1f);
         static readonly Color MeterGreen = new Color(0.36f, 0.82f, 0.48f);
-
-        /// <summary>
-        /// Sends a slider's moves to Live: at most 30 a second, always the last one, and that
-        /// one twice, because UDP may drop it and the fader would then spring back.
-        /// </summary>
-        sealed class Sender
-        {
-            public readonly TouchSlider Slider;
-            readonly Func<int> _currentTrack;
-            readonly Action<int, float> _send;
-            int _track;
-            bool _dirty, _moved;
-            float _next, _resendAt = -1f;
-
-            public Sender(TouchSlider slider, Func<int> currentTrack, Action<int, float> send)
-            {
-                Slider = slider;
-                _currentTrack = currentTrack;
-                _send = send;
-                slider.Grabbed += () =>
-                {
-                    _track = _currentTrack(); // stays this track until let go
-                    _dirty = _moved = false;
-                    _resendAt = -1f;
-                };
-                slider.Changed += v => _dirty = _moved = true;
-                slider.Released += () =>
-                {
-                    if (!_moved) return;
-                    _dirty = false;
-                    _send(_track, Slider.Value);
-                    _resendAt = Time.unscaledTime + ResendAfter;
-                };
-            }
-
-            public void Update()
-            {
-                float now = Time.unscaledTime;
-                if (_dirty && now >= _next)
-                {
-                    _dirty = false;
-                    _next = now + SendInterval;
-                    _send(_track, Slider.Value);
-                }
-                if (_resendAt > 0f && now >= _resendAt)
-                {
-                    _resendAt = -1f;
-                    _send(_track, Slider.Value);
-                }
-            }
-
-            /// <summary>The strip now shows another track: let go, and send nothing more.</summary>
-            public void Cancel()
-            {
-                _dirty = _moved = false;
-                _resendAt = -1f;
-                Slider.Cancel();
-            }
-        }
 
         sealed class Strip
         {
@@ -115,7 +55,7 @@ namespace LiveVR.Panels
             public bool Master;
             public TextMeshPro Name, PanText, VolumeText;
             public MeshRenderer Bar, MeterBack, Meter;
-            public Sender Pan, Volume;
+            public SliderSender Pan, Volume;
             public PanelButton Mute, Solo, Arm, Stop;
             public float Level, MeterFootZ;
         }
@@ -176,7 +116,7 @@ namespace LiveVR.Panels
                 pan.fillFrom = pan.detent = 0f;
                 pan.detentWidth = 0.03f;
                 pan.dragTravel = 0.06f; // twice the drawn length, for finer steps
-                s.Pan = new Sender(pan, () => TrackOf(s), (track, v) => live.SetPan(track, v));
+                s.Pan = new SliderSender(pan, () => TrackOf(s), (track, v) => live.SetPan(track, v));
                 z -= PanDepth + RowGap;
             }
 
@@ -185,7 +125,7 @@ namespace LiveVR.Panels
             z -= TextRow;
             var fader = Slider(id + " fader", x + FaderX, z - FaderLength / 2f, new Vector2(FaderWidth, FaderLength));
             fader.detent = ZeroDb;
-            s.Volume = new Sender(fader, () => TrackOf(s), (track, v) => live.SetVolume(track, v));
+            s.Volume = new SliderSender(fader, () => TrackOf(s), (track, v) => live.SetVolume(track, v));
             s.MeterBack = Flat(id + " meter back", x + MeterX, z - FaderLength / 2f, ShapeMesh.Box(MeterWidth, FaderLength), 0.0006f);
             Look.SetColor(s.MeterBack, new Color(0.05f, 0.05f, 0.06f));
             s.Meter = Flat(id + " meter", x + MeterX, z, ShapeMesh.Box(MeterWidth, 1f), 0.0010f);
@@ -296,7 +236,7 @@ namespace LiveVR.Panels
             Toggle(s.Stop, connected, exists, track.Stop == LiveClient.TrackStop.Playing, color * 0.55f, dim);
         }
 
-        void UpdateSlider(Sender sender, bool usable, bool still, float value, Color color, float dim)
+        void UpdateSlider(SliderSender sender, bool usable, bool still, float value, Color color, float dim)
         {
             var slider = sender.Slider;
             slider.gameObject.SetActive(usable);

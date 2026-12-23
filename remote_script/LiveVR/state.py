@@ -81,6 +81,77 @@ def meter_level(track):
         return -1.0
 
 
+MAX_MACROS = 16
+
+
+def is_rack(device):
+    return bool(getattr(device, "can_have_chains", False))
+
+
+def shown_rack(song):
+    """The rack whose macros the headset shows, or None.
+
+    The selected device if it is a rack, else the rack that device sits in, else the
+    first rack on the selected track, so a plain effect after a rack doesn't empty the panel.
+    """
+    track = song.view.selected_track
+    if track is None:
+        return None
+    node = track.view.selected_device
+    while node is not None and node != track:
+        if is_rack(node):
+            return node
+        node = getattr(node, "canonical_parent", None)  # device -> chain -> rack -> ...
+    return next((d for d in track.devices if is_rack(d)), None)
+
+
+def rack_macros(rack):
+    """The macro parameters Live shows on this rack, in order (Live 11 and later: 1 to 16)."""
+    macros = [p for p in rack.parameters
+              if str(getattr(p, "original_name", p.name)).startswith("Macro ")][:MAX_MACROS]
+    return macros[:int(getattr(rack, "visible_macro_count", 8))]
+
+
+def macros_mapped(rack, count):
+    """For each shown macro, 1 if it is mapped to something. All 1 if this Live can't tell."""
+    mapped = list(getattr(rack, "macros_mapped", ()))[:count]
+    return [int(bool(m)) for m in mapped] + [1] * (count - len(mapped))
+
+
+def macro_info(param):
+    """(value 0..1, value text, name, enabled). The text is Live's own, e.g. "64" or "1.20 kHz"."""
+    value = float(param.value)
+    span = float(param.max) - float(param.min)
+    return (round((value - param.min) / span, 4) if span > 0 else 0.0, str(param.str_for_value(value)),
+            str(param.name), int(bool(getattr(param, "is_enabled", True))))
+
+
+def rack_beside(song, step):
+    """(track, rack) for the next (1) or previous (-1) rack in the set, going round at the ends.
+
+    Counts racks that sit directly on a track. One nested in another rack is reached by
+    selecting it in Live.
+    """
+    tracks = list(song.visible_tracks) + list(getattr(song, "return_tracks", [])) + [song.master_track]
+    racks = [(t, d, tracks[t], device) for t in range(len(tracks))
+             for d, device in enumerate(tracks[t].devices) if is_rack(device)]
+    if not racks:
+        return None
+    here = (-1, -1)
+    selected = song.view.selected_track
+    if selected in tracks:
+        node = shown_rack(song)
+        devices = list(selected.devices)
+        while node is not None and node not in devices:
+            node = getattr(node, "canonical_parent", None)
+        here = (tracks.index(selected), devices.index(node) if node is not None else -1)
+    if step > 0:
+        found = next((r for r in racks if r[:2] > here), racks[0])
+    else:
+        found = next((r for r in reversed(racks) if r[:2] < here), racks[-1])
+    return found[2], found[3]
+
+
 def scene_color(scene):
     # Live 12 scenes can be uncolored; color_index is None then.
     if getattr(scene, "color_index", 0) is None:
@@ -113,6 +184,8 @@ class SetMirror:
         self.height = height
         self.track_offset = 0
         self.scene_offset = 0
+        self.rack = None
+        self.rack_id = 0  # goes up each time another rack is shown; 0 before the first
         self.reset()
 
     def reset(self):
@@ -213,6 +286,36 @@ class SetMirror:
         levels = tuple(-1.0 if track is None else meter_level(track)
                        for _, track, _ in self._strips(song))
         return list(levels) if self._changed("meters", levels) else None
+
+    def macros(self, song, refresh=False):
+        """Yield /livevr/rack and /livevr/macro for what changed on the shown rack.
+
+        `refresh` sends all of it again. A lost packet here would leave the headset with
+        another rack's id, and its dials would then do nothing until the next change.
+        """
+        rack = shown_rack(song)
+        if rack != self.rack:
+            self.rack = rack
+            self.rack_id += 1
+            refresh = True
+        if refresh:
+            for key in [k for k in self._sent if k == "rack" or k[0] == "macro"]:
+                del self._sent[key]
+
+        if rack is None:
+            if self._changed("rack", (self.rack_id,)):
+                yield "/livevr/rack", [self.rack_id, 0, "", "", NO_COLOR, 0]
+            return
+        track = song.view.selected_track
+        params = rack_macros(rack)
+        info = (self.rack_id, len(params), str(track.name), str(rack.name), int(track.color),
+                int(bool(getattr(rack, "is_active", True))))
+        if self._changed("rack", info):
+            yield "/livevr/rack", list(info)
+        for i, (param, mapped) in enumerate(zip(params, macros_mapped(rack, len(params)))):
+            macro = macro_info(param) + (mapped,)
+            if self._changed(("macro", i), macro):
+                yield "/livevr/macro", [self.rack_id, i] + list(macro)
 
     def progress(self, song):
         """Yield /livevr/clip/progress for playing clips in the ring whose position moved.

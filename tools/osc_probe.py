@@ -60,6 +60,7 @@ def main() -> None:
     end = time.monotonic() + args.seconds
     next_ping = time.monotonic()
     got_any = False
+    shown: dict[tuple, list] = {}  # the rack and its macros come again every second; print only changes
     while time.monotonic() < end:
         if time.monotonic() >= next_ping:
             seq += 1
@@ -84,6 +85,11 @@ def main() -> None:
         elif address == "/livevr/meters":
             if args.meters:
                 print("meters", " ".join("  - " if v < 0 else f"{v:.2f}" for v in a))
+        elif address in ("/livevr/rack", "/livevr/macro"):
+            key = (address, a[1] if address == "/livevr/macro" else 0)
+            if shown.get(key) != a:
+                shown[key] = a
+                print(address, a)
         else:
             print(address, a)
     if not got_any:

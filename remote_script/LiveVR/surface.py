@@ -23,6 +23,8 @@ Messages in (UDP 9010):
   /livevr/mixer/arm     i track i on                   follows Live's Exclusive Arm setting
       track counts from the first track in the set, not from the window, so a drag can't
       land on another track when the window moves. -1 is the master (volume and pan only).
+  /livevr/macro/set     i rack_id i macro f value      0..1; ignored unless rack_id is the rack shown now
+  /livevr/rack/move     i step                         select the next (1) or previous (-1) rack in the set
 
 Messages out (to the headset, default UDP 9011):
   /livevr/ring i width i height i track_offset i scene_offset i num_tracks i num_scenes
@@ -34,6 +36,9 @@ Messages out (to the headset, default UDP 9011):
   /livevr/mixer i slot f volume s text f pan s text i mute i solo i muted_by_solo
       slot is the column, or the ring width for the master; volume -1: the track has no fader
   /livevr/meters f level ...                          one per column, then the master; -1: no meter
+  /livevr/rack  i rack_id i macros s track s rack i rgb i on     macros 0: no rack to show
+  /livevr/macro i rack_id i macro f value s text s name i enabled i mapped
+      value 0..1; rack and macros are sent again every second
   /livevr/pong  i seq
 """
 
@@ -45,10 +50,11 @@ import socket
 from ableton.v2.control_surface import ControlSurface
 
 from . import osc
-from .state import SetMirror
+from .state import SetMirror, rack_beside, rack_macros
 
 LISTEN_PORT = 9010
 DEFAULT_REPLY_PORT = 9011
+MACRO_REFRESH_TICKS = 10  # about a second
 
 # Editing commands the Perform workspace locks (spec WSP-2). None are implemented yet;
 # the guard is here so they can't slip through when they are.
@@ -68,6 +74,8 @@ class LiveVRSurface(ControlSurface):
         self._workspace = "perform"
         self._highlight = None
         self._mixer_error = None
+        self._macro_error = None
+        self._macro_ticks = 0
         self._sock = None
         try:
             self._sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -138,6 +146,7 @@ class LiveVRSurface(ControlSurface):
         for address, args in self._mirror.progress(song):
             self._send(address, args)
         self._push_mixer(song)
+        self._push_macros(song)
         self._update_highlight()
         beat = self._mirror.beat(song)
         if beat is not None:
@@ -155,6 +164,17 @@ class LiveVRSurface(ControlSurface):
             if str(exc) != self._mixer_error:  # log it once, not ten times a second
                 self._mixer_error = str(exc)
                 logger.exception("Could not read the mixer")
+
+    def _push_macros(self, song):
+        # Guarded like the mixer, so a device Live can't describe doesn't stop the rest.
+        self._macro_ticks += 1
+        try:
+            for address, args in self._mirror.macros(song, self._macro_ticks % MACRO_REFRESH_TICKS == 0):
+                self._send(address, args)
+        except Exception as exc:
+            if str(exc) != self._macro_error:
+                self._macro_error = str(exc)
+                logger.exception("Could not read the rack's macros")
 
     def _update_highlight(self):
         """Draw the session ring box in Live's Session view (spec SES-5)."""
@@ -229,6 +249,13 @@ class LiveVRSurface(ControlSurface):
             self._mirror.move(int(args[0]), int(args[1]), len(song.visible_tracks), len(song.scenes))
         elif address.startswith("/livevr/mixer/") and len(args) >= 2:
             self._handle_mixer(song, address[len("/livevr/mixer/"):], int(args[0]), args[1])
+        elif address == "/livevr/macro/set" and len(args) >= 3:
+            self._set_macro(int(args[0]), int(args[1]), float(args[2]))
+        elif address == "/livevr/rack/move" and args:
+            found = rack_beside(song, int(args[0]))
+            if found is not None:
+                song.view.selected_track = found[0]
+                song.view.select_device(found[1])
         elif address == "/livevr/workspace":
             name = str(args[0]).lower() if args else "perform"
             self._workspace = "produce" if name == "produce" else "perform"
@@ -269,6 +296,18 @@ class LiveVRSurface(ControlSurface):
                     if other != track and other.can_be_armed and other.arm:
                         other.arm = False
             track.arm = bool(value)
+
+    def _set_macro(self, rack_id, index, value):
+        # The id guards a drag that outlives its rack: Live's selection may just have changed.
+        rack = self._mirror.rack
+        if rack is None or rack_id != self._mirror.rack_id:
+            return
+        macros = rack_macros(rack)
+        if not 0 <= index < len(macros) or not -1 < value < 2:  # NaN fails too
+            return
+        param = macros[index]
+        if getattr(param, "is_enabled", True):  # off when another rack's macro controls this one
+            param.value = param.min + max(0.0, min(1.0, value)) * (param.max - param.min)
 
     def _track(self, song, col):
         t = self._mirror.track_offset + col
