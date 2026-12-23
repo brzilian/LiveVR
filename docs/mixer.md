@@ -13,10 +13,13 @@ MIX-2, MIX-3.
  [fader]|  [fader]|  [fader]|  [fader]|  ...   (| = meter)        [fader]|
  [M] [S]   [M] [S]   [M] [S]   [M] [S]
  [o] [#]   [o] [#]   [o] [#]   [o] [#]         (o = arm, # = stop)
- [<<][<][>][>>]     Tracks 1-8 of 12
+ [<<][<][>][>>]     Tracks 1-8 of 12                            [Pin]
 
                        (==== move handle ====)
 ```
+
+**It rests compact**, with only names, faders and meters, and opens into the layout above when
+a hand stays over it. See [the dock and the compact mixer](dock.md).
 
 ## What it does
 
@@ -32,7 +35,7 @@ MIX-2, MIX-3.
 | Meters | Beside each fader, green, turning yellow near the top. Live updates its script about 10 times a second, so the headset smooths the fall. The spec asks for 15 (MIX-3), so fast hits can be missed. |
 | MIDI track without an instrument | Shows *No audio* and no fader, because Live has none there either. Mute, solo and arm still work. |
 | Arrows | Move the same window as the clip launcher's, so both panels always show the same tracks. A drag in progress lets go when the window moves. |
-| Place | Opens to the left of the clip launcher the first time. Its move handle (below the panel, in the middle) and remembered place work the same way. Recenter (left pinch, 1.5 s) brings back both panels. |
+| Place | Opens to the left of the clip launcher the first time. Its move handle (below the panel, in the middle) and remembered place work the same way. Recenter (left pinch, 1.5 s) brings back all panels. |
 
 **Perform lock.** Nothing here is locked in Perform. The spec locks delete, duplicate,
 quantize and clip length only.
@@ -85,6 +88,8 @@ straight ahead, set **Mac Address** to `127.0.0.1`, and press Play. Drag faders 
 mouse. Undo both changes before building.
 
 ### 4. In the headset
+
+Hold a hand over the mixer to open it, and press **Pin** if you want it to stay open for these steps.
 
 The mixer opens to the left of the clip launcher; turn your head about 80 degrees, or
 pinch the handle below it and put it where you like.

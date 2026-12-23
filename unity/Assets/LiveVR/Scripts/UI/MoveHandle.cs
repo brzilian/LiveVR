@@ -17,10 +17,14 @@ namespace LiveVR.UI
     public class MoveHandle : MonoBehaviour
     {
         const float Width = 0.110f, Depth = 0.018f, BarWidth = 0.094f, BarDepth = 0.006f, Rim = 0.0008f;
+        /// <summary>The bar's outline, meters.</summary>
+        public static readonly Vector2 Size = new Vector2(Width, Depth);
         /// <summary>Clear space between the panel's edge and the handle.</summary>
         const float Gap = 0.012f;
         /// <summary>From the panel's edge to the middle of the handle.</summary>
         public const float FromEdge = Gap + Depth / 2f;
+        /// <summary>Room to leave under a panel's edge, so that the next thing is clear of the pinch area.</summary>
+        public const float Clearance = 2f * FromEdge;
 
         // Where a pinch may start. It ends at the panel's edge, so a pinch over the panel's own
         // controls never moves it.
@@ -33,6 +37,8 @@ namespace LiveVR.UI
 
         static readonly Color IdleBar = new Color(0.76f, 0.79f, 0.82f);
         static readonly Color Backing = new Color(0.07f, 0.07f, 0.08f);
+
+        [HideInInspector] public bool covered; // another panel has opened over it: can't be pinched
 
         PanelPlacement _placement;
         Transform _body;
@@ -79,6 +85,7 @@ namespace LiveVR.UI
         /// <summary>Whether a pinch with the fingertip here takes hold of the handle.</summary>
         public bool CanGrab(Vector3 tip)
         {
+            if (covered) return false;
             var p = transform.InverseTransformPoint(tip);
             return Mathf.Abs(p.x) <= GrabHalfWidth && Mathf.Abs(p.z) <= GrabHalfDepth && Mathf.Abs(p.y) <= GrabHeight;
         }
@@ -114,7 +121,7 @@ namespace LiveVR.UI
         bool HandWithin(float reach)
         {
             var hands = _placement.hands;
-            if (hands == null) return false;
+            if (hands == null || covered) return false;
             for (int h = 0; h < 2; h++)
             {
                 if (Fingertips.IsCapturedByOther(h, _placement) || !hands.TryGetIndexTip(h == 0, out var tip)) continue;

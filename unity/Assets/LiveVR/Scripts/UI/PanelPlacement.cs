@@ -37,6 +37,12 @@ namespace LiveVR.UI
         public PanelPlacement leftOf;
         [Tooltip("Optional: start to the right of this panel. Left Of wins if both are set.")]
         public PanelPlacement rightOf;
+        [Tooltip("Optional: start above or below this panel, in its plane. Wins over the two above.")]
+        public PanelPlacement attachTo;
+        [Tooltip("How far up the other panel's plane this one stands, from middle to middle, meters. Negative = below.")]
+        public float attachAt;
+        [Tooltip("Start this much nearer than the panel beside it, down the tilt, meters.")]
+        public float slide;
         [Tooltip("The panel's width (x) and depth (y), meters, so neighbors don't overlap.")]
         public Vector2 size = new Vector2(0.43f, 0.3f);
 
@@ -44,6 +50,12 @@ namespace LiveVR.UI
         public float recenterPinchSeconds = 1.5f;
 
         public bool IsGrabbed => _grabHand >= 0;
+        /// <summary>It has found its place, saved or new.</summary>
+        public bool IsPlaced => _placed;
+
+        static float _recenteredAt = -1f; // the last time the panels were recentered
+        static Pose _recenteredHead;      // and where the head was then
+        float _offSince = -1f;            // since when this one hasn't been listening
 
         int _grabHand = -1;               // 0 left, 1 right
         Vector3 _grabOffset;              // panel position from the pinch, in the head-to-pinch yaw frame
@@ -71,7 +83,12 @@ namespace LiveVR.UI
                 if (Time.timeSinceLevelLoad < 1f) return; // let tracking settle
                 if (!Restore(head))
                 {
-                    if (Neighbor == null) PlaceInFront(head);
+                    if (attachTo != null)
+                    {
+                        if (!attachTo._placed) return;
+                        Place(Attached(new Pose(attachTo.transform.position, attachTo.transform.rotation)));
+                    }
+                    else if (Neighbor == null) PlaceInFront(head);
                     else if (Neighbor._placed) PlaceBeside(head); // it may have been moved: go where it is
                     else return;
                 }
@@ -128,6 +145,8 @@ namespace LiveVR.UI
                 {
                     PlaceInFront(head);
                     Save();
+                    _recenteredHead = new Pose(head.position, head.rotation);
+                    _recenteredAt = Time.unscaledTime;
                     _recenterStart = float.MaxValue; // once per pinch
                 }
             }
@@ -148,15 +167,25 @@ namespace LiveVR.UI
             return f.sqrMagnitude < 1e-6f ? Quaternion.identity : Quaternion.LookRotation(f.normalized, Vector3.up);
         }
 
-        public void PlaceInFront(Transform head)
+        public void PlaceInFront(Transform head) => Place(FrontPose(new Pose(head.position, head.rotation)));
+
+        void Place(Pose at) => transform.SetPositionAndRotation(at.position, at.rotation);
+
+        /// <summary>Above or below the other panel, in the same plane.</summary>
+        Pose Attached(Pose other) => new Pose(other.position + other.rotation * new Vector3(0, 0, attachAt), other.rotation);
+
+        /// <summary>This panel's place in the layout in front of the user, wherever the others are now.</summary>
+        Pose FrontPose(Pose head)
         {
-            var flat = Vector3.ProjectOnPlane(head.forward, Vector3.up);
+            if (attachTo != null) return Attached(attachTo.FrontPose(head));
+            var flat = Vector3.ProjectOnPlane(head.rotation * Vector3.forward, Vector3.up);
             if (flat.sqrMagnitude < 1e-4f) flat = Vector3.forward;
             flat.Normalize();
             if (Neighbor != null) flat = Quaternion.Euler(0, Side * BesideDegrees(distance), 0) * flat;
             var pos = head.position + flat * distance - Vector3.up * belowEyes;
             float tilt = hands != null && hands.HasHands ? tiltDegrees : 70f; // steeper in the Editor so the mouse can reach
-            transform.SetPositionAndRotation(pos, Quaternion.LookRotation(flat, Vector3.up) * Quaternion.Euler(-tilt, 0, 0));
+            var rot = Quaternion.LookRotation(flat, Vector3.up) * Quaternion.Euler(-tilt, 0, 0);
+            return new Pose(pos - rot * new Vector3(0, 0, slide), rot);
         }
 
         /// <summary>
@@ -165,7 +194,7 @@ namespace LiveVR.UI
         /// </summary>
         float BesideDegrees(float distance)
         {
-            float closer = Mathf.Min(size.y, Neighbor.size.y) / 2f * Mathf.Cos(tiltDegrees * Mathf.PI / 180f);
+            float closer = Mathf.Min(size.y / 2f + slide, Neighbor.size.y / 2f) * Mathf.Cos(tiltDegrees * Mathf.PI / 180f);
             float near = Mathf.Max(0.2f, distance - closer);
             return (Mathf.Atan2(size.x / 2f, near) + Mathf.Atan2(Neighbor.size.x / 2f, near)) * Mathf.Rad2Deg + 2f;
         }
@@ -175,11 +204,22 @@ namespace LiveVR.UI
             var from = Neighbor.transform.position - head.position;
             float flat = Vector3.ProjectOnPlane(from, Vector3.up).magnitude;
             var turn = Quaternion.Euler(0, Side * BesideDegrees(flat), 0);
-            transform.SetPositionAndRotation(head.position + turn * from, turn * Neighbor.transform.rotation);
+            var rot = turn * Neighbor.transform.rotation;
+            transform.SetPositionAndRotation(head.position + turn * from - rot * new Vector3(0, 0, slide), rot);
+        }
+
+        void OnEnable()
+        {
+            // Hidden in the dock during a recenter: its old place may be anywhere by now.
+            // Take the place it would have had then, among the others.
+            if (!_placed || _recenteredAt <= _offSince) return;
+            Place(FrontPose(_recenteredHead));
+            Save();
         }
 
         void OnDisable()
         {
+            _offSince = Time.unscaledTime;
             if (_grabHand >= 0) Fingertips.ReleaseCapture(_grabHand, this);
             _grabHand = -1;
         }

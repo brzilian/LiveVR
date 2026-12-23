@@ -1,0 +1,17 @@
+<!--
+  Runs the real hover logic (unity/.../Interaction/HoverOpen.cs) against made-up
+  finger paths and fails if the mixer would open, close or flicker when it should not.
+  Run from the repo root: dotnet run (project option) tools/hover-check
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <Compile Include="../../unity/Assets/LiveVR/Scripts/Interaction/HoverOpen.cs" />
+  </ItemGroup>
+</Project>
