@@ -5,7 +5,7 @@ shows, plus the master, on the same smoked glass. Spec: MIX-1 (without sends),
 MIX-2, MIX-3.
 
 ```
- Mix  Perform                                Live  120.0 BPM     [ grab bar ]
+ Mix  Perform                                               Live  120.0 BPM
  Drums     Bass      Keys      Vox      ...                       Master
    C        20L        C         C                                  C
  [--|--]   [-|---]   [--|--]   [--|--]                            [--|--]
@@ -14,6 +14,8 @@ MIX-2, MIX-3.
  [M] [S]   [M] [S]   [M] [S]   [M] [S]
  [o] [#]   [o] [#]   [o] [#]   [o] [#]         (o = arm, # = stop)
  [<<][<][>][>>]     Tracks 1-8 of 12
+
+                       (==== move handle ====)
 ```
 
 ## What it does
@@ -30,7 +32,7 @@ MIX-2, MIX-3.
 | Meters | Beside each fader, green, turning yellow near the top. Live updates its script about 10 times a second, so the headset smooths the fall. The spec asks for 15 (MIX-3), so fast hits can be missed. |
 | MIDI track without an instrument | Shows *No audio* and no fader, because Live has none there either. Mute, solo and arm still work. |
 | Arrows | Move the same window as the clip launcher's, so both panels always show the same tracks. A drag in progress lets go when the window moves. |
-| Place | Opens to the left of the clip launcher the first time. Its grab bar and remembered place work the same way. Recenter (left pinch, 1.5 s) brings back both panels. |
+| Place | Opens to the left of the clip launcher the first time. Its move handle (below the panel, in the middle) and remembered place work the same way. Recenter (left pinch, 1.5 s) brings back both panels. |
 
 **Perform lock.** Nothing here is locked in Perform. The spec locks delete, duplicate,
 quantize and clip length only.
@@ -85,10 +87,10 @@ mouse. Undo both changes before building.
 ### 4. In the headset
 
 The mixer opens to the left of the clip launcher; turn your head about 80 degrees, or
-pinch its grab bar and put it where you like.
+pinch the handle below it and put it where you like.
 
 If you placed the mixer before it got wider, it may now overlap the clip launcher: move it
-by its grab bar, or hold a left pinch for 1.5 s to put both panels back side by side.
+by its handle, or hold a left pinch for 1.5 s to put both panels back side by side.
 
 1. Names, colors, dB values and lit buttons match Live.
 2. Brush a fader: nothing moves. Press down on it away from its cap and hold still: the cap

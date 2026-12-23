@@ -10,8 +10,8 @@ namespace LiveVR.Panels
 {
     /// <summary>
     /// What every LiveVR panel shares: the smoked glass slab with its light edge, the title
-    /// row (name, workspace, connection status, grab bar), window arrows, remembered
-    /// placement, and dimming while Live is away.
+    /// row (name, workspace, connection status), the move handle below the near edge, window
+    /// arrows, remembered placement, and dimming while Live is away.
     ///
     /// A panel lies in its local XZ plane, tops of tiles at y = 0 facing +Y, reading from the
     /// far edge (+Z) toward the user.
@@ -39,9 +39,9 @@ namespace LiveVR.Panels
         protected PokeTarget[] Targets = new PokeTarget[0];
         protected readonly List<(PanelButton button, int dTracks, int dScenes)> Nav = new List<(PanelButton, int, int)>();
 
-        MeshRenderer _edge, _grabBar;
+        MeshRenderer _edge;
         TextMeshPro _status;
-        Transform _grab;
+        MoveHandle _handle;
 
         public PanelPlacement Placement { get; private set; }
 
@@ -54,13 +54,9 @@ namespace LiveVR.Panels
             Look.Label(transform, "Title", new Vector3(left + 0.06f, GlassTop, titleZ), new Vector2(0.12f, TitleRow),
                 S.LabelCap, TextAlignmentOptions.Left, Look.Text).text =
                 $"{title}  <color=#9AA0A8>{(workspace == WorkspaceKind.Perform ? "Perform" : "Produce")}</color>";
-            float grabW = 0.056f;
-            _grab = new GameObject("Grab bar").transform;
-            _grab.SetParent(transform, false);
-            _grab.localPosition = new Vector3(Width / 2f - Pad - grabW / 2f, GlassTop, titleZ);
-            _grabBar = Look.Shape(_grab, "Bar", ShapeMesh.Box(grabW, 0.007f), Look.Edge, 0.001f);
-            _status = Look.Label(transform, "Status", new Vector3(Width / 2f - Pad - grabW - 0.008f - 0.08f, GlassTop, titleZ),
+            _status = Look.Label(transform, "Status", new Vector3(Width / 2f - Pad - 0.08f, GlassTop, titleZ),
                 new Vector2(0.16f, TitleRow), S.LabelCap * 0.8f, TextAlignmentOptions.Right, Look.TextDim);
+            _handle = MoveHandle.Create(transform, new Vector3(0, GlassTop, -Depth / 2f - MoveHandle.FromEdge));
             return z - TitleRow - TitleGap;
         }
 
@@ -85,7 +81,8 @@ namespace LiveVR.Panels
             Placement = gameObject.AddComponent<PanelPlacement>();
             Placement.panelId = id;
             Placement.hands = hands;
-            Placement.grabBar = _grab;
+            Placement.handle = _handle;
+            _handle.Attach(Placement);
             Placement.size = new Vector2(Width, Depth);
         }
 
@@ -116,7 +113,6 @@ namespace LiveVR.Panels
 
             bool grabbed = Placement != null && Placement.IsGrabbed;
             Look.SetColor(_edge, grabbed ? Look.Cyan : Look.Edge * 0.8f);
-            Look.SetColor(_grabBar, grabbed ? Look.Cyan : Look.Edge);
 
             if (connected)
             {

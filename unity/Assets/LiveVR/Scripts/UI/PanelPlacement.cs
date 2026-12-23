@@ -8,7 +8,7 @@ namespace LiveVR.UI
     /// <summary>
     /// Makes a panel movable by hand and remembers where it was put (spec SPA-2, SPA-3).
     ///
-    /// Pinch on the grab bar (top right of the panel) with either hand and move: the panel
+    /// Pinch the move handle (just below the panel, in the middle) with either hand and move: the panel
     /// follows the pinch, keeps its tilt, and turns as you carry it round you, so it keeps facing you. Let go and its place is
     /// saved for this workspace. On the next launch it comes back to the same place.
     /// Hold a pinch with the left hand for 1.5 s anywhere else to bring the panel back in
@@ -22,9 +22,8 @@ namespace LiveVR.UI
         [Tooltip("Key for the saved place, e.g. ClipLauncher. The workspace is added to it.")]
         public string panelId = "Panel";
         public IsdkHandFingertips hands;
-        [Tooltip("The grab bar. Pinches that start within Grab Radius of it move the panel.")]
-        public Transform grabBar;
-        public float grabRadius = 0.04f;
+        [Tooltip("The move handle. Pinches that start on it move the panel.")]
+        public MoveHandle handle;
 
         [Header("First placement")]
         [Tooltip("Spec: panels float 42-46 cm from the user.")]
@@ -39,7 +38,7 @@ namespace LiveVR.UI
         [Tooltip("The panel's width (x) and depth (y), meters, so neighbors don't overlap.")]
         public Vector2 size = new Vector2(0.43f, 0.3f);
 
-        [Tooltip("Hold a left-hand pinch this long (not on the grab bar) to recenter. 0 turns it off.")]
+        [Tooltip("Hold a left-hand pinch this long (not on the move handle) to recenter. 0 turns it off.")]
         public float recenterPinchSeconds = 1.5f;
 
         public bool IsGrabbed => _grabHand >= 0;
@@ -47,6 +46,7 @@ namespace LiveVR.UI
         int _grabHand = -1;               // 0 left, 1 right
         Vector3 _grabOffset;              // panel position from the pinch, in the head-to-pinch yaw frame
         Quaternion _grabTurn;             // the panel's rotation in that frame, so grabbing doesn't jolt it
+        Vector3 _grabbedFrom;             // where the panel was when the hand took hold
         readonly bool[] _wasPinching = new bool[2];
         float _recenterStart = -1f;
         bool _placed;
@@ -80,8 +80,8 @@ namespace LiveVR.UI
                 bool started = pinching && !_wasPinching[h];
                 _wasPinching[h] = pinching;
 
-                if (started && _grabHand < 0 && !Fingertips.IsCapturedByOther(h, this) && grabBar != null && hands.TryGetIndexTip(left, out var tip) &&
-                    Vector3.Distance(tip, grabBar.position) <= grabRadius)
+                if (started && _grabHand < 0 && !Fingertips.IsCapturedByOther(h, this) && handle != null && hands.TryGetIndexTip(left, out var tip) &&
+                    handle.CanGrab(tip))
                 {
                     _grabHand = h;
                     Fingertips.Capture(h, this);
@@ -89,11 +89,13 @@ namespace LiveVR.UI
                     _grabOffset = Quaternion.Inverse(frame) * (transform.position - tip);
                     _grabTurn = Quaternion.Inverse(frame) * transform.rotation;
                     _recenterStart = -1f;
+                    _grabbedFrom = transform.position;
                 }
                 if (_grabHand == h && !pinching)
                 {
                     _grabHand = -1;
                     Fingertips.ReleaseCapture(h, this);
+                    if (Vector3.Distance(transform.position, _grabbedFrom) > 0.02f) MoveHandle.MarkLearned();
                     Save();
                 }
             }
@@ -111,7 +113,7 @@ namespace LiveVR.UI
             }
 
             // Recenter: a long left pinch that didn't grab anything. A finger on a fader or on
-            // another panel's grab bar can look like a pinch; that one doesn't count.
+            // another panel's handle can look like a pinch; that one doesn't count.
             if (recenterPinchSeconds > 0f && _grabHand < 0 && hands.IsPinching(left: true) &&
                 !Fingertips.IsCapturedByOther(0, this))
             {
