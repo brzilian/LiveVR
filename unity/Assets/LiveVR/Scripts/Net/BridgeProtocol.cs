@@ -13,6 +13,8 @@ namespace LiveVR.Net
         public const byte Version = 1;
         public const byte Note = 1, Ping = 2, Pong = 3, NoteAck = 4, Discover = 5, Hello = 6, Bye = 7;
         public const byte FlagOffsetValid = 0x01;
+        /// <summary>Two more bytes follow the note: its own pitch bend.</summary>
+        public const byte FlagBend = 0x02;
 
         public const int NoteSize = 28, PingSize = 16, PongSize = 32, HeaderSize = 4, HelloSize = 8;
 
@@ -40,6 +42,15 @@ namespace LiveVR.Net
             b[25] = note;
             b[26] = velocity;
             b[27] = flags;
+            return b;
+        }
+
+        /// <summary>A note with a pitch bend of its own, in cents. The bridge sends the bend just before the note.</summary>
+        public static byte[] PackBentNote(uint seq, long tPressUs, long clockOffsetUs, byte channel, byte note, byte velocity, byte flags, short cents)
+        {
+            var b = PackNote(seq, tPressUs, clockOffsetUs, channel, note, velocity, (byte)(flags | FlagBend));
+            Array.Resize(ref b, NoteSize + 2);
+            BinaryPrimitives.WriteInt16LittleEndian(b.AsSpan(NoteSize), cents);
             return b;
         }
 

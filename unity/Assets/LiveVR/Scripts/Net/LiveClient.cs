@@ -71,6 +71,32 @@ namespace LiveVR.Net
             public bool Mapped;     // false: it moves nothing
         }
 
+        /// <summary>What the drum and note pads play now, as the script reports it.</summary>
+        public struct PadsTrackInfo
+        {
+            public int Id;          // changes whenever another track or Drum Rack is shown
+            public int Mode;        // PadsDrum or PadsNote; -1: not reported yet
+            public string Name;
+            public int Rgb;         // -1: no track in the set fits
+            public string Instrument;
+            public bool Armed;
+            public bool Exists => Rgb >= 0;
+        }
+
+        public struct DrumInfo
+        {
+            public string Name;
+            public int Rgb;         // -1: an empty pad
+            public bool Exists => Rgb >= 0;
+        }
+
+        /// <summary>A note in the clip that plays on the pads' track. Times are Time.unscaledTime.</summary>
+        public struct ClipNote
+        {
+            public int Pitch;
+            public float From, To;
+        }
+
         public struct SceneInfo
         {
             public string Name;
@@ -105,6 +131,17 @@ namespace LiveVR.Net
         public const int MaxMacros = 16;
         public MacroInfo[] Macros { get; } = new MacroInfo[MaxMacros];
 
+        public const int PadsDrum = 0, PadsNote = 1, DrumBank = 16;
+        public PadsTrackInfo PadsTrack { get; private set; } = new PadsTrackInfo { Mode = -1, Rgb = -1 };
+        /// <summary>The Drum Rack's drums, 16 to a bank, by the bank's lowest note. Banks without drums are left out.</summary>
+        public SortedDictionary<int, DrumInfo[]> DrumBanks { get; } = new SortedDictionary<int, DrumInfo[]>();
+        /// <summary>Notes that sound now or will within a moment.</summary>
+        public List<ClipNote> ClipNotes { get; } = new List<ClipNote>();
+        /// <summary>The set's scale in Live. No intervals: not reported (yet).</summary>
+        public int ScaleRoot { get; private set; }
+        public string ScaleName { get; private set; } = "";
+        public int[] ScaleIntervals { get; private set; } = new int[0];
+
         // Older readers (the Phase 0 SpikeRig HUD and tiles).
         public string[] TrackNames { get; private set; }
         public int[] TrackColors { get; private set; }
@@ -120,6 +157,8 @@ namespace LiveVR.Net
         UdpEndpoint _udp;
         float _lastMessage = -100f, _nextHello, _nextPing;
         bool _wasConnected;
+        int _padsMode = -1; // what the pads panel asked for; -1: there is no such panel
+        float _nextPadsMode;
         int _pingSeq;
         readonly Dictionary<int, long> _pings = new Dictionary<int, long>();
 
@@ -196,6 +235,25 @@ namespace LiveVR.Net
         /// <summary>Selects the next (1) or previous (-1) rack in the set, in Live too.</summary>
         public void MoveRack(int step) => Send("/livevr/rack/move", step);
 
+        /// <summary>Drums or notes on the pads. <paramref name="arm"/> also arms their track in Live.</summary>
+        public void SetPadsMode(int mode, bool arm)
+        {
+            if (mode != _padsMode) ForgetPads();
+            _padsMode = mode;
+            _nextPadsMode = Time.unscaledTime + 1f;
+            Send("/livevr/pads/mode", mode, arm ? 1 : 0);
+        }
+        void ForgetPads()
+        {
+            PadsTrack = new PadsTrackInfo { Mode = -1, Rgb = -1 };
+            DrumBanks.Clear();
+            ClipNotes.Clear();
+        }
+
+        /// <summary>The pads' next (1) or previous (-1) track. Live arms it.</summary>
+        public void MovePadsTrack(int step) => Send("/livevr/pads/step", step);
+        public void ArmPadsTrack() => Send("/livevr/pads/arm");
+
         public void Play() => Send("/livevr/transport/play");
         public void Stop() => Send("/livevr/transport/stop");
 
@@ -249,8 +307,16 @@ namespace LiveVR.Net
             }
 
             bool connected = Connected;
-            if (connected && !_wasConnected) Send("/livevr/workspace", workspace);
+            if (connected && !_wasConnected)
+            {
+                Send("/livevr/workspace", workspace);
+                _nextPadsMode = 0f;
+                ForgetPads(); // Live may have restarted and count its ids from 1 again
+            }
             _wasConnected = connected;
+            // Ask again until the script shows that mode: the message may have been lost.
+            if (connected && _padsMode >= 0 && PadsTrack.Mode != _padsMode && now >= _nextPadsMode) SetPadsMode(_padsMode, false);
+            ClipNotes.RemoveAll(n => n.To < now);
 
             if (Target == null) return;
             // Say hello until the script answers, and again if it goes quiet (e.g. Live restarted).
@@ -354,6 +420,51 @@ namespace LiveVR.Net
                         Enabled = Osc.Int(a, 5) != 0,
                         Mapped = Osc.Int(a, 6) != 0,
                     };
+                    break;
+                }
+                case "/livevr/pads/track":
+                    if (Osc.Int(a, 1) != _padsMode) break; // sent before the script heard of the change
+                    if (Osc.Int(a, 0) != PadsTrack.Id) ForgetPads();
+                    PadsTrack = new PadsTrackInfo
+                    {
+                        Id = Osc.Int(a, 0),
+                        Mode = Osc.Int(a, 1),
+                        Name = Osc.Str(a, 2),
+                        Rgb = Osc.Int(a, 3, -1),
+                        Instrument = Osc.Str(a, 4),
+                        Armed = Osc.Int(a, 5) != 0,
+                    };
+                    break;
+                case "/livevr/pads/bank":
+                {
+                    if (Osc.Int(a, 0) != PadsTrack.Id || PadsTrack.Mode != _padsMode) break;
+                    var bank = new DrumInfo[DrumBank];
+                    bool any = false;
+                    for (int i = 0; i < DrumBank; i++)
+                    {
+                        bank[i] = new DrumInfo { Name = Osc.Str(a, 2 + 2 * i), Rgb = Osc.Int(a, 3 + 2 * i, -1) };
+                        any |= bank[i].Exists;
+                    }
+                    if (any) DrumBanks[Osc.Int(a, 1)] = bank;
+                    else DrumBanks.Remove(Osc.Int(a, 1));
+                    break;
+                }
+                case "/livevr/pads/note":
+                {
+                    if (PadsTrack.Mode != _padsMode) break;
+                    float from = Time.unscaledTime + Osc.Float(a, 1) * 60f / Mathf.Max(20f, Tempo);
+                    // A drum hit can be shorter than a glance; keep every note lit long enough to see.
+                    float length = Mathf.Max(0.12f, Osc.Float(a, 2) * 60f / Mathf.Max(20f, Tempo));
+                    ClipNotes.Add(new ClipNote { Pitch = Osc.Int(a, 0), From = from, To = from + length });
+                    break;
+                }
+                case "/livevr/scale":
+                {
+                    ScaleRoot = Osc.Int(a, 0);
+                    ScaleName = Osc.Str(a, 1);
+                    var steps = new int[Mathf.Max(0, a.Count - 2)];
+                    for (int i = 0; i < steps.Length; i++) steps[i] = Osc.Int(a, i + 2);
+                    ScaleIntervals = steps;
                     break;
                 }
                 case "/livevr/scene":

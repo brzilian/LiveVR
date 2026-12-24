@@ -25,6 +25,9 @@ Messages in (UDP 9010):
       land on another track when the window moves. -1 is the master (volume and pan only).
   /livevr/macro/set     i rack_id i macro f value      0..1; ignored unless rack_id is the rack shown now
   /livevr/rack/move     i step                         select the next (1) or previous (-1) rack in the set
+  /livevr/pads/mode     i mode i arm                   the pads play 0 drums or 1 notes; arm 1 arms their track
+  /livevr/pads/step     i step                         the pads' next (1) or previous (-1) track that fits; arms it
+  /livevr/pads/arm                                     arm the pads' track
 
 Messages out (to the headset, default UDP 9011):
   /livevr/ring i width i height i track_offset i scene_offset i num_tracks i num_scenes
@@ -39,6 +42,11 @@ Messages out (to the headset, default UDP 9011):
   /livevr/rack  i rack_id i macros s track s rack i rgb i on     macros 0: no rack to show
   /livevr/macro i rack_id i macro f value s text s name i enabled i mapped
       value 0..1; rack and macros are sent again every second
+  /livevr/pads/track i id i mode s track i rgb s instrument i armed     rgb -1: no track fits
+  /livevr/pads/bank  i id i lowest_note (s name i rgb) x 16     rgb -1: an empty pad
+  /livevr/pads/note  i note f delay f length           Live is about to play this; times in beats
+  /livevr/scale i root s name i interval ...           the set's scale; pads and scale are sent only
+      after /livevr/pads/mode, and again every second
   /livevr/pong  i seq
 """
 
@@ -50,11 +58,14 @@ import socket
 from ableton.v2.control_surface import ControlSurface
 
 from . import osc
+from .pads import PadsMirror
 from .state import SetMirror, rack_beside, rack_macros
 
 LISTEN_PORT = 9010
 DEFAULT_REPLY_PORT = 9011
 MACRO_REFRESH_TICKS = 10  # about a second
+PADS_EVERY_TICKS = 3      # a Drum Rack has 128 pads to look through
+PADS_REFRESH_LOOKS = 4    # about a second
 
 # Editing commands the Perform workspace locks (spec WSP-2). None are implemented yet;
 # the guard is here so they can't slip through when they are.
@@ -76,6 +87,9 @@ class LiveVRSurface(ControlSurface):
         self._mixer_error = None
         self._macro_error = None
         self._macro_ticks = 0
+        self._pads = PadsMirror()
+        self._pads_error = None
+        self._pads_ticks = 0
         self._sock = None
         try:
             self._sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -147,6 +161,7 @@ class LiveVRSurface(ControlSurface):
             self._send(address, args)
         self._push_mixer(song)
         self._push_macros(song)
+        self._push_pads(song)
         self._update_highlight()
         beat = self._mirror.beat(song)
         if beat is not None:
@@ -175,6 +190,20 @@ class LiveVRSurface(ControlSurface):
             if str(exc) != self._macro_error:
                 self._macro_error = str(exc)
                 logger.exception("Could not read the rack's macros")
+
+    def _push_pads(self, song):
+        ticks, self._pads_ticks = self._pads_ticks, self._pads_ticks + 1
+        try:
+            if ticks % PADS_EVERY_TICKS == 0:
+                refresh = ticks % (PADS_EVERY_TICKS * PADS_REFRESH_LOOKS) == 0
+                for address, args in self._pads.diff(song, refresh):
+                    self._send(address, args)
+            for address, args in self._pads.notes(song):
+                self._send(address, args)
+        except Exception as exc:
+            if str(exc) != self._pads_error:
+                self._pads_error = str(exc)
+                logger.exception("Could not read the pads' track")
 
     def _update_highlight(self):
         """Draw the session ring box in Live's Session view (spec SES-5)."""
@@ -214,6 +243,7 @@ class LiveVRSurface(ControlSurface):
                 self._mirror.height = max(1, min(16, int(args[2])))
             self._headset = (addr[0], reply_port)
             self._mirror.reset()
+            self._pads.reset()
             self._highlight = None
             logger.info("Headset registered at %s:%d", *self._headset)
             self.show_message("LiveVR: headset connected (%s)" % addr[0])
@@ -256,6 +286,8 @@ class LiveVRSurface(ControlSurface):
             if found is not None:
                 song.view.selected_track = found[0]
                 song.view.select_device(found[1])
+        elif address.startswith("/livevr/pads/"):
+            self._handle_pads(song, address[len("/livevr/pads/"):], [int(a) for a in args])
         elif address == "/livevr/workspace":
             name = str(args[0]).lower() if args else "perform"
             self._workspace = "produce" if name == "produce" else "perform"
@@ -289,13 +321,29 @@ class LiveVRSurface(ControlSurface):
                         other.solo = False
             track.solo = bool(value)
         elif what == "arm":
-            if not getattr(track, "can_be_armed", False):
-                return
-            if value and getattr(song, "exclusive_arm", False):
-                for other in song.tracks:
-                    if other != track and other.can_be_armed and other.arm:
-                        other.arm = False
-            track.arm = bool(value)
+            self._set_arm(song, track, bool(value))
+
+    @staticmethod
+    def _set_arm(song, track, on):
+        if not getattr(track, "can_be_armed", False):
+            return
+        if on and getattr(song, "exclusive_arm", False):
+            for other in song.tracks:
+                if other != track and other.can_be_armed and other.arm:
+                    other.arm = False
+        track.arm = on
+
+    def _handle_pads(self, song, what, args):
+        def set_arm(track, on):
+            self._set_arm(song, track, on)
+
+        if what == "mode" and len(args) >= 2:
+            self._pads.show(song, args[0], bool(args[1]), set_arm)
+        elif what == "step" and args:
+            self._pads.step(song, args[0], set_arm)
+        elif what == "arm":
+            self._pads.arm(song, set_arm)
+        self._pads_ticks = 0  # show the change on this tick
 
     def _set_macro(self, rack_id, index, value):
         # The id guards a drag that outlives its rack: Live's selection may just have changed.

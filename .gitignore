@@ -15,3 +15,5 @@ tools/slider-check/bin/
 tools/slider-check/obj/
 tools/hover-check/bin/
 tools/hover-check/obj/
+tools/pads-check/bin/
+tools/pads-check/obj/

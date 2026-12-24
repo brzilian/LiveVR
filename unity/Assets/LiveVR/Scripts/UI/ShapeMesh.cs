@@ -227,6 +227,25 @@ namespace LiveVR.UI
             i.Line(12f, 12.5f, 15.6f, 8f, 2.2f);
         });
 
+        /// <summary>Four pads, two of them lit.</summary>
+        public static Mesh PadsIcon(float size) => Drawn("Pads icon", size, 0f, i =>
+        {
+            for (int k = 0; k < 4; k++)
+            {
+                float x = k % 2 == 0 ? 3.5f : 13.1f, y = k < 2 ? 3.5f : 13.1f;
+                const float w = 7.4f;
+                if (k == 1 || k == 2)
+                {
+                    i.Area(x - 0.6f, y - 0.6f, x + w + 0.6f, y - 0.6f, x + w + 0.6f, y + w + 0.6f, x - 0.6f, y + w + 0.6f);
+                    continue;
+                }
+                i.Line(x, y, x + w, y, 1.2f);
+                i.Line(x, y + w, x + w, y + w, 1.2f);
+                i.Line(x, y, x, y + w, 1.2f);
+                i.Line(x + w, y, x + w, y + w, 1.2f);
+            }
+        });
+
         /// <summary>A push pin: a tilted outline, or upright and filled when <paramref name="pinned"/>.</summary>
         public static Mesh PinIcon(float size, bool pinned) => Drawn(pinned ? "Pinned icon" : "Pin icon", size, pinned ? 0f : 40f, i =>
         {
