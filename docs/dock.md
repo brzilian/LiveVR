@@ -33,7 +33,7 @@ stays small until you reach for it.
 | Closing | 0.8 s after your hand has left. Never while you hold a fader. |
 | Pin | At the bottom right of the open mixer. Cyan **Pinned** keeps it open when your hand leaves; press again to let it close. It is remembered, and a pinned mixer comes back open from the dock. |
 | Edge | Turns cyan when a hand is near and the mixer is about to open or is in use. |
-| Over other panels | The open mixer covers the lower edge of the macros panel. What it covers is hidden and can't be pressed until the mixer closes, and the rest of that panel dims to half. With the mixer pinned, the rest stays bright. |
+| Over other panels | The open mixer covers the lower edge of the macros panel. What it covers is hidden and can't be pressed until the mixer closes, and the rest of that panel dims to half. With the mixer pinned, the rest stays bright. A panel that reaches over the mixer from above, like the corner of the clip launcher, keeps working. |
 
 The macros panel now starts above the compact mixer rather than to the right of the clip
 launcher, so everything needs less turning of your head.
