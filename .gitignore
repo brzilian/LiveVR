@@ -17,3 +17,5 @@ tools/hover-check/bin/
 tools/hover-check/obj/
 tools/pads-check/bin/
 tools/pads-check/obj/
+tools/carry-check/bin/
+tools/carry-check/obj/

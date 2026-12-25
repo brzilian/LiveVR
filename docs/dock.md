@@ -21,7 +21,7 @@ stays small until you reach for it.
 | Showing or hidden | A panel that shows has a lit tile with a cyan bar. A hidden one is only an outline. |
 | Before you touch | The icon under your finger gets a cyan rim. |
 | Remembered | What is hidden stays hidden the next time you open the app, separately for Perform and Produce. |
-| Place | Opens just below the clip launcher the first time. It has the same move handle and remembered place as the panels, and stays put in the room. |
+| Place | Opens just below the clip launcher the first time. It has the same [move handle](move-panels.md) and remembered place as the panels, and stays put in the room. |
 | Without Live | The dock still works. |
 
 ## The compact mixer
