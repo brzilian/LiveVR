@@ -23,21 +23,19 @@ namespace LiveVR.Interaction
             public Color Color;
             public string Name;
             public bool NameAtTop;      // drums carry their name at the top, notes at the bottom
-            public string Tag;          // a small word at the top, e.g. "Original"
             public float Bar;           // 0..1, how full the velocity bar is; negative: no bar
             public Color BarColor;
             public string Number;       // the velocity while it is being set, or null
             public bool Held;           // a finger is on it, or drags its velocity
             public bool Glowing;        // Live plays it, or another pad with the same note is held
-            public bool Selected;
             public float Dim;
         }
 
         public PokeTarget Target { get; private set; }
         public VelocityDrag Drag { get; private set; }
 
-        MeshRenderer _outline, _rim, _ring, _bar, _fill, _up, _down;
-        TextMeshPro _name, _tag, _number;
+        MeshRenderer _outline, _rim, _bar, _fill, _up, _down;
+        TextMeshPro _name, _number;
 
         public static PlayPad Create(Transform parent, string name, Vector3 at, float thickness)
         {
@@ -70,7 +68,6 @@ namespace LiveVR.Interaction
             var face = Target.Face;
             _outline = Look.Shape(face, "Outline", ShapeMesh.Frame(Size, Size, 0.0006f), Look.Outline);
             _rim = Look.Shape(face, "Rim", ShapeMesh.Frame(Size + 0.0024f, Size + 0.0024f, 0.0012f), Look.Cyan, 0.0006f);
-            _ring = Look.Shape(face, "Selected ring", ShapeMesh.Frame(0.0456f, 0.0456f, 0.0013f), Look.Cyan);
             float barZ = -Size / 2f + BarFromEdge;
             _bar = Look.Shape(face, "Velocity track", ShapeMesh.Box(BarW, BarH), Color.white);
             _bar.transform.localPosition += new Vector3(0, 0, barZ);
@@ -79,7 +76,6 @@ namespace LiveVR.Interaction
             _up = Arrow("Drag up", 1f, 0.004f);
             _down = Arrow("Drag down", -1f, -0.004f);
             _name = Look.Label(face, "Name", Vector3.zero, new Vector2(Size - 0.003f, 0.010f), 0.0042f, TextAlignmentOptions.Center, Dark);
-            _tag = Look.Label(face, "Tag", new Vector3(0, 0, Size / 2f - 0.009f), new Vector2(Size - 0.003f, 0.008f), 0.0038f, TextAlignmentOptions.Center, Dark);
             _number = Look.Label(face, "Velocity number", Vector3.zero, new Vector2(Size, 0.014f), 0.0088f, TextAlignmentOptions.Center, Dark);
         }
 
@@ -102,8 +98,6 @@ namespace LiveVR.Interaction
             Look.SetColor(_outline, Look.Outline * s.Dim);
             _rim.enabled = s.Exists && (near || s.Held || s.Glowing);
             Look.SetColor(_rim, (s.Held ? Color.white : s.Glowing ? s.Color : Look.Cyan) * s.Dim);
-            _ring.enabled = s.Selected;
-            Look.SetColor(_ring, Look.Cyan * s.Dim);
 
             bool number = s.Exists && s.Number != null, bar = s.Exists && s.Bar >= 0f;
             _bar.enabled = bar;
@@ -123,7 +117,6 @@ namespace LiveVR.Interaction
             _name.transform.localPosition = new Vector3(0, nameAt.y, nameZ);
             _name.fontSize = (s.NameAtTop ? 0.0040f : 0.0056f) / 0.07f; // as in Look.Label
             Write(_name, s.Exists ? s.Name : "", ink);
-            Write(_tag, s.Exists && !number ? s.Tag : "", ink);
             Write(_number, number ? s.Number : "", ink);
             _up.enabled = _down.enabled = number;
             Look.SetColor(_up, ink);

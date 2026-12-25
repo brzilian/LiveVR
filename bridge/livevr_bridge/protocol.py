@@ -28,12 +28,9 @@ BYE = 7
 
 # Bit 0 of Note.flags: clock_offset_us holds a real estimate.
 FLAG_OFFSET_VALID = 0x01
-# Bit 1: two more bytes follow, the note's own pitch bend (Note.bend_cents).
-FLAG_BEND = 0x02
 
 _HEADER = struct.Struct("<2sBB")
 _NOTE = struct.Struct("<2sBBIqqBBBB")       # 28 bytes
-_BEND = struct.Struct("<h")                 # after a NOTE with FLAG_BEND: 30 bytes
 _PING = struct.Struct("<2sBBIq")            # 16 bytes
 _PONG = struct.Struct("<2sBBIqqq")          # 32 bytes (also NOTE_ACK)
 _HELLO = struct.Struct("<2sBBHH")           # 8 bytes + UTF-8 name
@@ -56,19 +53,15 @@ class Note:
     note: int                # 0-127
     velocity: int            # 0 means note off
     flags: int = 0
-    bend_cents: int | None = None  # pitch bend for this note alone, 100 = a semitone up; None: leave the bend be
 
     @property
     def offset_valid(self) -> bool:
         return bool(self.flags & FLAG_OFFSET_VALID)
 
     def pack(self) -> bytes:
-        bend = self.bend_cents is not None
-        flags = self.flags & ~FLAG_BEND | (FLAG_BEND if bend else 0)
-        packet = _NOTE.pack(MAGIC, VERSION, NOTE, self.seq, self.t_press_us,
-                            self.clock_offset_us, self.channel, self.note,
-                            self.velocity, flags)
-        return packet + _BEND.pack(self.bend_cents) if bend else packet
+        return _NOTE.pack(MAGIC, VERSION, NOTE, self.seq, self.t_press_us,
+                          self.clock_offset_us, self.channel, self.note,
+                          self.velocity, self.flags)
 
 
 @dataclass
@@ -140,8 +133,7 @@ def unpack(data: bytes) -> Packet:
             _, _, _, seq, t, off, ch, note, vel, flags = _NOTE.unpack_from(data)
             if ch > 15 or note > 127 or vel > 127:
                 raise ProtocolError("note values out of range")
-            bend = _BEND.unpack_from(data, _NOTE.size)[0] if flags & FLAG_BEND else None
-            return Note(seq, t, off, ch, note, vel, flags & ~FLAG_BEND, bend)
+            return Note(seq, t, off, ch, note, vel, flags)
         if ptype == PING:
             _, _, _, seq, t0 = _PING.unpack_from(data)
             return Ping(seq, t0)

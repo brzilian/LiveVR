@@ -35,7 +35,7 @@ the [device macros](docs/macros.md) and the [drum and note pads](docs/pads.md) s
 
 | Folder | What it is |
 | --- | --- |
-| [`bridge/`](bridge/) | Mac bridge app: UDP notes to IAC MIDI (with a pitch bend per note for the 16 pitches), discovery, clock pings, stuck-note protection, CSV latency log |
+| [`bridge/`](bridge/) | Mac bridge app: UDP notes to IAC MIDI, discovery, clock pings, stuck-note protection, CSV latency log |
 | [`remote_script/LiveVR/`](remote_script/LiveVR/) | Live 12 Remote Script: OSC in and out, the 8x8 session ring (clips, tracks, scenes, loop progress), launch and stop, ring banking, mixer and meters, the selected rack's macros, the pads' track with its drums and scale, Perform edit lock |
 | [`unity/Assets/LiveVR/`](unity/Assets/LiveVR/) | Unity scripts. `LiveVRApp` runs the app (clip launcher, mixer, device macros and pads panels, and the dock); `SpikeRig` is the Phase 0 test rig with four drum pads, a 4x4 clip window and a latency readout |
 | [`tools/`](tools/) | `fake_headset.py` (test without the Quest), `osc_probe.py` (test the Remote Script), `analyze_latency.py` (gate verdict from a log), a compile check for the Unity scripts, `tap-sim` (tap detection simulator), `slider-check` (fader gesture checks), `hover-check` (when the compact mixer opens and closes), `pads-check` (which note each pad plays) |

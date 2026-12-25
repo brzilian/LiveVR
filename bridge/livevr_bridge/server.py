@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import protocol as p
-from .midi_out import MidiSink, bend_message, note_message, panic
+from .midi_out import MidiSink, note_message, panic
 from .stats import summarize, verdict
 
 log = logging.getLogger("livevr.bridge")
@@ -38,8 +38,6 @@ class BridgeConfig:
     dropout_s: float = 1.5
     log_dir: Path | None = DEFAULT_LOG_DIR
     summary_every: int = 20
-    # Semitones at full pitch bend. 48 is the MPE standard's default for one note.
-    bend_range: float = 48.0
 
 
 CSV_HEADER = [
@@ -118,9 +116,6 @@ class Bridge:
 
     def _on_note(self, n: p.Note, t_rx: int, addr: tuple[str, int], sock: socket.socket) -> None:
         # The fast path: MIDI out first, everything else afterwards.
-        # The bend goes first, so the note starts at its pitch instead of sliding there.
-        if n.velocity and n.bend_cents is not None:
-            self.sink.send(bend_message(n.channel, n.bend_cents, self.cfg.bend_range))
         self.sink.send(note_message(n.channel, n.note, n.velocity))
         t_midi = now_us()
         sock.sendto(p.NoteAck(n.seq, n.t_press_us, t_rx, t_midi).pack(), addr)

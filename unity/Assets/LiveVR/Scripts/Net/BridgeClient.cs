@@ -59,25 +59,15 @@ namespace LiveVR.Net
                 _udp.Send(BridgeProtocol.PackHeaderOnly(BridgeProtocol.Bye), Bridge);
         }
 
-        public void SendNote(int note, int velocity, int channel = 0) => Send(note, velocity, channel, null);
-
-        /// <summary>
-        /// Starts a note on an MPE channel (see <see cref="MpeChannels"/>) with its own pitch bend,
-        /// in semitones. End it with <see cref="SendNote"/> on the same channel.
-        /// </summary>
-        public void SendBentNote(int note, int velocity, int channel, int semitones) => Send(note, velocity, channel, (short)(semitones * 100));
-
-        void Send(int note, int velocity, int channel, short? cents)
+        public void SendNote(int note, int velocity, int channel = 0)
         {
             if (_udp == null || Bridge == null) return;
             long tPress = MonoClock.NowMicros;
             _seq++;
             bool valid = Clock.Valid;
             long offset = Clock.OffsetMicros;
-            byte flags = valid ? BridgeProtocol.FlagOffsetValid : (byte)0;
-            _udp.Send(cents == null
-                ? BridgeProtocol.PackNote(_seq, tPress, offset, (byte)channel, (byte)note, (byte)velocity, flags)
-                : BridgeProtocol.PackBentNote(_seq, tPress, offset, (byte)channel, (byte)note, (byte)velocity, flags, cents.Value), Bridge);
+            _udp.Send(BridgeProtocol.PackNote(_seq, tPress, offset, (byte)channel, (byte)note, (byte)velocity,
+                valid ? BridgeProtocol.FlagOffsetValid : (byte)0), Bridge);
             _pending[_seq] = (offset, valid, velocity > 0);
             if (velocity > 0) NotesSent++;
             if (_pending.Count > 256) { _pending.Clear(); }

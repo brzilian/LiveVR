@@ -6,7 +6,6 @@ and to measure the network leg from another machine on the same Wi-Fi.
 
     python3 tools/fake_headset.py                 # find the bridge by broadcast
     python3 tools/fake_headset.py --host 192.168.1.20 --taps 200 --rate 8
-    python3 tools/fake_headset.py --pitches --taps 13        # one drum, a semitone higher each tap (needs MPE)
 """
 
 from __future__ import annotations
@@ -105,8 +104,6 @@ def main() -> None:
     ap.add_argument("--note", type=int, default=36)
     ap.add_argument("--velocity", type=int, default=100)
     ap.add_argument("--hold", type=float, default=0.08, help="seconds between note on and off")
-    ap.add_argument("--pitches", action="store_true",
-                    help="bend each tap a semitone above the last, over an octave, as the pitch pads do")
     args = ap.parse_args()
 
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -136,10 +133,8 @@ def main() -> None:
     seq = 1000
     for i in range(args.taps):
         seq += 1
-        channel = i % 15 + 1 if args.pitches else 0
-        bend = i % 13 * 100 if args.pitches else None
         t_press = now_us()
-        sock.sendto(p.Note(seq, t_press, sync.offset_us, channel, args.note, args.velocity, p.FLAG_OFFSET_VALID, bend).pack(), dest)
+        sock.sendto(p.Note(seq, t_press, sync.offset_us, 0, args.note, args.velocity, p.FLAG_OFFSET_VALID).pack(), dest)
         ack, t_back = recv_until(sock, p.NoteAck, seq, 0.25)
         if ack:
             one_way.append((ack.t_midi_us - (t_press + sync.offset_us)) / 1000.0)
@@ -148,7 +143,7 @@ def main() -> None:
             lost += 1
         time.sleep(args.hold)
         seq += 1
-        sock.sendto(p.Note(seq, now_us(), sync.offset_us, channel, args.note, 0, p.FLAG_OFFSET_VALID).pack(), dest)
+        sock.sendto(p.Note(seq, now_us(), sync.offset_us, 0, args.note, 0, p.FLAG_OFFSET_VALID).pack(), dest)
         # Keep the clock estimate fresh, as the headset does.
         t0 = now_us()
         sock.sendto(p.Ping(i, t0).pack(), dest)

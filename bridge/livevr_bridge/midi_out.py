@@ -66,12 +66,6 @@ def note_message(channel: int, note: int, velocity: int) -> list[int]:
     return [0x80 | channel, note, 0]
 
 
-def bend_message(channel: int, cents: int, range_semitones: float) -> list[int]:
-    """Pitch bend that moves a note by `cents`, for a receiver whose full bend is `range_semitones`."""
-    value = max(0, min(16383, 8192 + round(cents / 100 / range_semitones * 8192)))
-    return [0xE0 | channel, value & 0x7F, value >> 7]
-
-
 def panic(sink: MidiSink, held: set[tuple[int, int]]) -> None:
     """Release every held note, then send All Notes Off on each channel used (NFR-5)."""
     for ch, note in sorted(held):

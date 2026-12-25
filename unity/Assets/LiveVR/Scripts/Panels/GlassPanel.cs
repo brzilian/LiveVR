@@ -44,6 +44,8 @@ namespace LiveVR.Panels
 
         protected Workspace.Sizes S;
         protected float Width, Depth;
+        /// <summary>How much narrower than Width the glass is now. It comes off the right side; the left edge stays put.</summary>
+        protected float Trim { get; private set; }
         /// <summary>Every button and tile on the panel, so they share the press depth.</summary>
         protected PokeTarget[] Targets = new PokeTarget[0];
         protected readonly List<(PanelButton button, int dTracks, int dScenes)> Nav = new List<(PanelButton, int, int)>();
@@ -190,14 +192,23 @@ namespace LiveVR.Panels
         /// <summary>Sizes the glass to reach from its far to its near edge. The handle follows the near one.</summary>
         protected void SetExtent(float far, float near)
         {
-            float middle = (far + near) / 2f, depth = far - near, y = GlassTop + 0.0002f, side = (Width - EdgeLine) / 2f;
-            Glass.transform.localScale = new Vector3(Width, GlassThickness, depth);
-            Glass.transform.localPosition = new Vector3(0, GlassTop - GlassThickness / 2f - 0.0005f, middle);
-            SetEdge(0, new Vector3(0, y, far - EdgeLine / 2f), Width, EdgeLine);
-            SetEdge(1, new Vector3(0, y, near + EdgeLine / 2f), Width, EdgeLine);
-            SetEdge(2, new Vector3(-side, y, middle), EdgeLine, depth);
-            SetEdge(3, new Vector3(side, y, middle), EdgeLine, depth);
-            _handle.transform.localPosition = new Vector3(0, GlassTop, near - MoveHandle.FromEdge);
+            float middle = (far + near) / 2f, depth = far - near, y = GlassTop + 0.0002f;
+            float width = Width - Trim, x = -Trim / 2f, side = (width - EdgeLine) / 2f;
+            Glass.transform.localScale = new Vector3(width, GlassThickness, depth);
+            Glass.transform.localPosition = new Vector3(x, GlassTop - GlassThickness / 2f - 0.0005f, middle);
+            SetEdge(0, new Vector3(x, y, far - EdgeLine / 2f), width, EdgeLine);
+            SetEdge(1, new Vector3(x, y, near + EdgeLine / 2f), width, EdgeLine);
+            SetEdge(2, new Vector3(x - side, y, middle), EdgeLine, depth);
+            SetEdge(3, new Vector3(x + side, y, middle), EdgeLine, depth);
+            _handle.transform.localPosition = new Vector3(x, GlassTop, near - MoveHandle.FromEdge);
+        }
+
+        /// <summary>Makes the glass narrower by this much, and moves the status and the handle along.</summary>
+        protected void SetTrim(float trim)
+        {
+            if (_status != null) _status.transform.localPosition += new Vector3(Trim - trim, 0, 0);
+            Trim = trim;
+            SetExtent(Depth / 2f, -Depth / 2f);
         }
 
         void SetEdge(int i, Vector3 at, float w, float d)
