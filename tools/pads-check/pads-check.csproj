@@ -1,5 +1,5 @@
 <!--
-  Runs the real pad layouts and channel choice (unity/.../Music/PadLayout.cs, Net/MpeChannels.cs)
+  Runs the real pad layouts (unity/.../Music/PadLayout.cs)
   and fails if a pad would play or be named another note than the approved design.
   Run from the repo root: dotnet run (project option) tools/pads-check
 -->
@@ -13,6 +13,5 @@
   <ItemGroup>
     <Compile Include="Program.cs" />
     <Compile Include="../../unity/Assets/LiveVR/Scripts/Music/PadLayout.cs" />
-    <Compile Include="../../unity/Assets/LiveVR/Scripts/Net/MpeChannels.cs" />
   </ItemGroup>
 </Project>

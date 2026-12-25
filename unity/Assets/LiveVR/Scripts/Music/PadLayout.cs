@@ -33,8 +33,6 @@ namespace LiveVR.Music
         public const int MinInterval = 3, MaxInterval = 8;
         /// <summary>In Chromatic each row starts a fourth above the row below, as on Push.</summary>
         public const int ChromaticRow = 5;
-        /// <summary>An MPE pitch bend reaches this far from the drum's own pitch.</summary>
-        public const int MaxBend = 48;
 
         /// <summary>
         /// The note on pad <paramref name="i"/> of the 8-wide note grid, with the root of
@@ -44,17 +42,6 @@ namespace LiveVR.Music
         {
             int row = i / NoteColumns, column = i % NoteColumns, first = MiddleC + 12 * (octave - 3) + key.Root;
             return chromatic ? first + row * ChromaticRow + column : first + Degree(key, row * interval + column);
-        }
-
-        /// <summary>
-        /// How many semitones pad <paramref name="i"/> of the 16 pitch pads moves the drum. In key
-        /// it is Move's order: two rows are one octave, root to root, and the next two start again
-        /// from the upper root. Chromatic is 16 semitones in a row.
-        /// </summary>
-        public static int Pitch(int i, MusicKey key, int octave, bool chromatic)
-        {
-            int first = 12 * (octave - 3) + key.Root;
-            return chromatic ? first + i : first + 12 * (i / 8) + Degree(key, i % 8);
         }
 
         /// <summary>Semitones from the root to the n-th note up the scale, counting the root as 0.</summary>

@@ -6,7 +6,7 @@ import pytest
 
 from livevr_bridge import protocol as p
 from livevr_bridge.clocksync import ClockSync
-from livevr_bridge.midi_out import DryRunSink, bend_message, note_message
+from livevr_bridge.midi_out import DryRunSink, note_message
 from livevr_bridge.server import Bridge, BridgeConfig
 from livevr_bridge.stats import percentile, summarize, verdict
 
@@ -14,8 +14,6 @@ from livevr_bridge.stats import percentile, summarize, verdict
 def test_round_trip_every_packet():
     for pkt in [
         p.Note(7, 123456789, -42, 9, 36, 100, p.FLAG_OFFSET_VALID),
-        p.Note(8, 1, 2, 3, 36, 100, p.FLAG_OFFSET_VALID, -1200),
-        p.Note(9, 1, 2, 3, 36, 100, 0, 0),
         p.Ping(3, 99),
         p.Pong(3, 99, 100, 101),
         p.NoteAck(7, 1, 2, 3),
@@ -66,32 +64,6 @@ def test_stats():
 def test_note_message():
     assert note_message(0, 36, 100) == [0x90, 36, 100]
     assert note_message(9, 36, 0) == [0x89, 36, 0]
-
-
-
-def test_bend_message():
-    assert bend_message(1, 0, 48) == [0xE1, 0, 64]
-    assert bend_message(2, 4800, 48) == [0xE2, 127, 127]
-    assert bend_message(2, -4800, 48) == [0xE2, 0, 0]
-    # An octave up of 48 semitones is a quarter of the way: 8192 + 2048.
-    assert bend_message(15, 1200, 48) == [0xEF, 0, 80]
-
-
-def test_bent_note_sends_its_bend_first_and_only_when_it_starts():
-    bridge = Bridge(BridgeConfig(host="127.0.0.1", notes_port=0, discovery_port=0, log_dir=None), DryRunSink())
-    try:
-        me = bridge.notes_sock.getsockname()
-        for note in [p.Note(1, 0, 0, 1, 36, 100, 0, 1200), p.Note(2, 0, 0, 1, 36, 0), p.Note(3, 0, 0, 0, 36, 100)]:
-            bridge.handle(note.pack(), me, bridge.notes_sock)
-        assert bridge.sink.sent == [[0xE1, 0, 80], [0x91, 36, 100], [0x81, 36, 0], [0x90, 36, 100]]
-    finally:
-        bridge.close()
-
-
-def test_a_bridge_from_before_bends_still_reads_the_note():
-    # It took the first 28 bytes and ignored the rest: the drum plays at its own pitch.
-    raw = p.Note(1, 2, -3, 4, 60, 127, 1, 500).pack()
-    assert len(raw) == 30 and raw[:27] == p.Note(1, 2, -3, 4, 60, 127, 1).pack()[:27]
 
 
 @pytest.fixture
