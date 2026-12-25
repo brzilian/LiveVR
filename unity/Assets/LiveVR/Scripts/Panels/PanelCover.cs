@@ -8,12 +8,14 @@ namespace LiveVR.Panels
     /// <summary>
     /// Keeps a panel that has opened over its neighbors in front of them. Panels can lie in the
     /// same plane, so whatever lies under the open one is neither drawn nor touchable until it
-    /// closes or moves away. Everything beside it goes on working.
+    /// closes or moves away. Everything beside it or clearly above it goes on working: a panel
+    /// at an angle can reach over the open one's edge without being in its way.
     /// </summary>
     public sealed class PanelCover
     {
-        // Neighbors this far above or below the open panel are clear of it.
-        const float Reach = 0.08f;
+        // Neighbors this far below the open panel, or this far above it, are clear of it. Above is
+        // small: what floats over the open panel is seen and touched first, as it should be.
+        const float ReachBelow = 0.08f, ReachAbove = 0.015f;
         const float CheckEvery = 0.2f;
 
         readonly GlassPanel _owner;
@@ -63,11 +65,7 @@ namespace LiveVR.Panels
         {
             if (other.Placement != null && other.Placement.IsGrabbed) return; // in the hand: keep it in sight
             if (!Overlaps(other.transform, other.Corner, -other.Corner)) return;
-            if (dim)
-            {
-                other.CoverDim = 0.5f;
-                _dimmed.Add(other);
-            }
+            int before = _hidden.Count;
             foreach (var r in other.GetComponentsInChildren<Renderer>())
             {
                 if (r == other.Glass) continue; // too large to leave out; it is only a tint
@@ -75,6 +73,11 @@ namespace LiveVR.Panels
                 if (!Overlaps(r.transform, b.min, b.max)) continue;
                 r.forceRenderingOff = true;
                 _hidden.Add(r);
+            }
+            if (dim && _hidden.Count > before)
+            {
+                other.CoverDim = 0.5f;
+                _dimmed.Add(other);
             }
             foreach (var b in other.GetComponentsInChildren<PokeTarget>())
                 if (Overlaps(b.transform, Half(b.size), -Half(b.size))) { b.covered = true; _buttons.Add(b); }
@@ -86,7 +89,7 @@ namespace LiveVR.Panels
 
         static Vector3 Half(Vector2 size) => new Vector3(size.x / 2f, 0, size.y / 2f);
 
-        /// <summary>Whether a box, given by two opposite corners in its own space, lies over or under the owner.</summary>
+        /// <summary>Whether a box, given by two opposite corners in its own space, lies under the owner or in its plane.</summary>
         bool Overlaps(Transform t, Vector3 a, Vector3 b)
         {
             float x0 = float.MaxValue, y0 = x0, z0 = x0, x1 = float.MinValue, y1 = x1, z1 = x1;
@@ -99,7 +102,7 @@ namespace LiveVR.Panels
                 z0 = Mathf.Min(z0, p.z); z1 = Mathf.Max(z1, p.z);
             }
             var half = _owner.Corner;
-            return x1 > -half.x && x0 < half.x && z1 > -half.z && z0 < half.z && y1 > -Reach && y0 < Reach;
+            return x1 > -half.x && x0 < half.x && z1 > -half.z && z0 < half.z && y1 > -ReachBelow && y0 < ReachAbove;
         }
     }
 }
