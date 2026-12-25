@@ -19,3 +19,4 @@ jobs:
       - run: dotnet run --project tools/tap-sim check
       - run: dotnet run --project tools/slider-check
       - run: dotnet run --project tools/hover-check
+      - run: dotnet run --project tools/pads-check

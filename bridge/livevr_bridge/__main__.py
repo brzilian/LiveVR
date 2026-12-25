@@ -39,6 +39,8 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--discovery-port", type=int, default=p.DEFAULT_DISCOVERY_PORT)
     ap.add_argument("--osc-port", type=int, default=p.DEFAULT_OSC_PORT,
                     help="port the Live Remote Script listens on; told to the headset")
+    ap.add_argument("--bend-range", type=float, default=48.0, metavar="SEMITONES",
+                    help="pitch bend range set on the instruments that play one drum at many pitches (default: 48)")
     ap.add_argument("--log-dir", type=Path, default=DEFAULT_LOG_DIR,
                     help="where latency CSVs go (default: bridge/logs, wherever you run from)")
     ap.add_argument("--no-log", action="store_true", help="do not write a CSV")
@@ -56,7 +58,8 @@ def main(argv: list[str] | None = None) -> None:
         sink = RtMidiSink(port_substring=args.port, virtual_name=args.virtual)
 
     cfg = BridgeConfig(notes_port=args.notes_port, discovery_port=args.discovery_port,
-                       osc_port=args.osc_port, log_dir=None if args.no_log else args.log_dir)
+                       osc_port=args.osc_port, bend_range=args.bend_range,
+                       log_dir=None if args.no_log else args.log_dir)
     bridge = Bridge(cfg, sink)
     log.info("LiveVR bridge %s | MIDI out: %s", __version__, sink.name)
     log.info("Listening for notes on UDP %d, discovery on UDP %d. This Mac: %s",
