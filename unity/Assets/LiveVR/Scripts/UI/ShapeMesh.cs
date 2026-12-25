@@ -18,9 +18,11 @@ namespace LiveVR.UI
             return m;
         }
 
-        static Mesh Build(List<Vector3> v, List<int> t, string name)
+        static Mesh Build(List<Vector3> v, List<int> t, string name) => Fill(new Mesh { name = name }, v, t);
+
+        static Mesh Fill(Mesh m, List<Vector3> v, List<int> t)
         {
-            var m = new Mesh { name = name };
+            m.Clear();
             m.SetVertices(v);
             m.SetTriangles(t, 0);
             var n = new Vector3[v.Count];
@@ -107,7 +109,11 @@ namespace LiveVR.UI
         });
 
         /// <summary>A bar with round ends, <paramref name="w"/> long in all.</summary>
-        public static Mesh Pill(float w, float d, int segments = 32) => Cached($"pill{w}:{d}:{segments}", () =>
+        public static Mesh Pill(float w, float d, int segments = 32) =>
+            Cached($"pill{w}:{d}:{segments}", () => PillInto(new Mesh { name = "Pill" }, w, d, segments));
+
+        /// <summary>Fills <paramref name="mesh"/> with a <see cref="Pill"/>, for one that changes its length.</summary>
+        public static Mesh PillInto(Mesh mesh, float w, float d, int segments = 32)
         {
             var v = new List<Vector3> { Vector3.zero }; var t = new List<int>();
             for (int i = 0; i < PillPoints(segments); i++)
@@ -115,11 +121,11 @@ namespace LiveVR.UI
                 v.Add(PillPoint(w, d, i, segments));
                 t.Add(0); t.Add(i + 1); t.Add((i + 1) % PillPoints(segments) + 1);
             }
-            return Build(v, t, "Pill");
-        });
+            return Fill(mesh, v, t);
+        }
 
-        /// <summary>The outline of a <see cref="Pill"/>, drawn inside its edge.</summary>
-        public static Mesh PillFrame(float w, float d, float line, int segments = 32) => Cached($"pillframe{w}:{d}:{line}:{segments}", () =>
+        /// <summary>Fills <paramref name="mesh"/> with the outline of a <see cref="Pill"/>, drawn inside its edge.</summary>
+        public static Mesh PillFrameInto(Mesh mesh, float w, float d, float line, int segments = 32)
         {
             var v = new List<Vector3>(); var t = new List<int>();
             int n = PillPoints(segments);
@@ -131,8 +137,8 @@ namespace LiveVR.UI
                 t.Add(k); t.Add(k + 1); t.Add(next + 1);
                 t.Add(k); t.Add(next + 1); t.Add(next);
             }
-            return Build(v, t, "PillFrame");
-        });
+            return Fill(mesh, v, t);
+        }
 
         // Clockwise seen from +Y: the right end's half circle, then the left end's.
         static int PillPoints(int segments) => segments + 2;
@@ -262,6 +268,29 @@ namespace LiveVR.UI
             i.Area(9.5f, 9.5f, 14.5f, 9.5f, 17.5f, 13.5f, 6.5f, 13.5f);
         });
 
+        /// <summary>A flat arc with an arrowhead at each end: "turn this left or right".</summary>
+        public static Mesh TurnIcon(float size) => Drawn("Turn icon", size, 0f, i =>
+        {
+            const int steps = 12;
+            const float half = 42f, middle = 24f, r = 15f, line = 1.1f; // the circle's middle lies below the icon
+            for (int k = 0; k < steps; k++)
+            {
+                float a = (-half + 2f * half * k / steps) * Mathf.PI / 180f, b = (-half + 2f * half * (k + 1) / steps) * Mathf.PI / 180f;
+                const float r0 = r - line, r1 = r + line;
+                i.Area(12f + r1 * Mathf.Sin(a), middle - r1 * Mathf.Cos(a), 12f + r1 * Mathf.Sin(b), middle - r1 * Mathf.Cos(b),
+                    12f + r0 * Mathf.Sin(b), middle - r0 * Mathf.Cos(b), 12f + r0 * Mathf.Sin(a), middle - r0 * Mathf.Cos(a));
+            }
+            for (int side = -1; side <= 1; side += 2)
+            {
+                // Out along the arc from its end, and to both sides of it.
+                float a = side * half * Mathf.PI / 180f, s = Mathf.Sin(a), c = Mathf.Cos(a);
+                float x = 12f + r * s, y = middle - r * c, ax = side * c * 5f, ay = side * s * 5f, bx = s * 3.6f, by = -c * 3.6f;
+                // Clockwise on the screen whichever end it is; the tip is one corner twice.
+                if (side > 0) i.Area(x + bx, y + by, x + ax, y + ay, x + ax, y + ay, x - bx, y - by);
+                else i.Area(x - bx, y - by, x + ax, y + ay, x + ax, y + ay, x + bx, y + by);
+            }
+        });
+
         /// <summary>A plus sign.</summary>
         public static Mesh Plus(float size, float line) => Cached($"plus{size}:{line}", () =>
         {
@@ -294,13 +323,7 @@ namespace LiveVR.UI
                     t.Add(k - 2); t.Add(k + 1); t.Add(k);
                 }
             }
-            mesh.Clear();
-            mesh.SetVertices(v);
-            mesh.SetTriangles(t, 0);
-            var nrm = new Vector3[v.Count];
-            for (int i = 0; i < nrm.Length; i++) nrm[i] = Vector3.up;
-            mesh.normals = nrm;
-            mesh.RecalculateBounds();
+            Fill(mesh, v, t);
         }
     }
 }

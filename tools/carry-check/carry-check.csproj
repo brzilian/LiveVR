@@ -1,0 +1,17 @@
+<!--
+  Runs the real carry logic (unity/.../Interaction/PanelCarry.cs) against made-up
+  hands and fails if a panel would jump, roll, slip out of the hand or face the wrong way.
+  Run from the repo root: dotnet run (project option) tools/carry-check
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <Compile Include="../../unity/Assets/LiveVR/Scripts/Interaction/PanelCarry.cs" />
+  </ItemGroup>
+</Project>

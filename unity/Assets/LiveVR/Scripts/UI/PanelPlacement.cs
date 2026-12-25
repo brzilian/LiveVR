@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Linq;
 using LiveVR.Input;
+using LiveVR.Interaction;
 using UnityEngine;
 
 namespace LiveVR.UI
@@ -8,9 +9,11 @@ namespace LiveVR.UI
     /// <summary>
     /// Makes a panel movable by hand and remembers where it was put (spec SPA-2, SPA-3).
     ///
-    /// Pinch the move handle (just below the panel, in the middle) with either hand and move: the panel
-    /// follows the pinch, keeps its tilt, and turns as you carry it round you, so it keeps facing you. Let go and its place is
-    /// saved for this workspace. On the next launch it comes back to the same place.
+    /// Pinch the move handle (just below the panel, in the middle) with either hand and move: the
+    /// panel follows the pinch, tilts to suit its height, and turns as you carry it round you, so it
+    /// keeps facing you. Pinch the handle with the other hand too and the two hands turn it left or
+    /// right (see <see cref="PanelCarry"/>). Let go and its place is saved for this workspace. On
+    /// the next launch it comes back to the same place.
     /// Hold a pinch with the left hand for 1.5 s anywhere else to bring the panel back in
     /// front of you (Recenter), e.g. after the headset's floor or boundary was reset.
     ///
@@ -32,6 +35,13 @@ namespace LiveVR.UI
         [Tooltip("How far the far edge tips up toward you, degrees. 0 = flat like a table, 90 = upright.")]
         public float tiltDegrees = 40f;
 
+        [Header("Tilt while it is moved")]
+        [Tooltip("How far the panel leans forward, face down toward you, when its middle is Above Eyes or higher, degrees. " +
+                 "At eye level it is upright; at Below Eyes or lower it has the tilt of the first placement.")]
+        public float forwardDegrees = 30f;
+        [Tooltip("Height above your eyes where it leans forward fully, meters.")]
+        public float aboveEyes = 0.26f;
+
         [Header("Beside another panel")]
         [Tooltip("Optional: start to the left of this panel instead of straight ahead.")]
         public PanelPlacement leftOf;
@@ -49,7 +59,9 @@ namespace LiveVR.UI
         [Tooltip("Hold a left-hand pinch this long (not on the move handle) to recenter. 0 turns it off.")]
         public float recenterPinchSeconds = 1.5f;
 
-        public bool IsGrabbed => _grabHand >= 0;
+        public bool IsGrabbed => _holding[0] || _holding[1];
+        /// <summary>Whether this hand holds the move handle: 0 left, 1 right.</summary>
+        public bool IsHeldBy(int hand) => _holding[hand];
         /// <summary>It has found its place, saved or new.</summary>
         public bool IsPlaced => _placed;
 
@@ -57,15 +69,13 @@ namespace LiveVR.UI
         static Pose _recenteredHead;      // and where the head was then
         float _offSince = -1f;            // since when this one hasn't been listening
 
-        int _grabHand = -1;               // 0 left, 1 right
-        Vector3 _grabOffset;              // panel position from the pinch, in the head-to-pinch yaw frame
-        Quaternion _grabTurn;             // the panel's rotation in that frame, so grabbing doesn't jolt it
-        Vector3 _grabbedFrom;             // where the panel was when the hand took hold
+        readonly bool[] _holding = new bool[2]; // 0 left, 1 right
+        readonly PanelCarry _carry = new PanelCarry();
+        bool _regrip;                     // a hand took hold or let go: carry on from where the panel is now
+        Vector3 _grabbedFrom;             // where the panel was when the first hand took hold
         readonly bool[] _wasPinching = new bool[2];
         float _recenterStart = -1f;
         bool _placed;
-        Vector3 _targetPos;
-        Quaternion _targetRot;
 
         PanelPlacement Neighbor => leftOf != null ? leftOf : rightOf;
         /// <summary>Which way round the user this panel lies from its neighbor: -1 left, 1 right.</summary>
@@ -103,41 +113,32 @@ namespace LiveVR.UI
                 bool started = pinching && !_wasPinching[h];
                 _wasPinching[h] = pinching;
 
-                if (started && _grabHand < 0 && !Fingertips.IsCapturedByOther(h, this) && handle != null && hands.TryGetIndexTip(left, out var tip) &&
-                    handle.CanGrab(tip))
+                if (started && !_holding[h] && !Fingertips.IsCapturedByOther(h, this) && handle != null &&
+                    hands.TryGetIndexTip(left, out var tip) && handle.CanGrab(tip))
                 {
-                    _grabHand = h;
+                    if (!IsGrabbed) _grabbedFrom = transform.position;
+                    _holding[h] = true;
+                    _regrip = true;
+                    // Also keeps a second hand on the handle from counting as the recenter pinch.
                     Fingertips.Capture(h, this);
-                    var frame = HeadYaw(head, tip, transform.rotation);
-                    _grabOffset = Quaternion.Inverse(frame) * (transform.position - tip);
-                    _grabTurn = Quaternion.Inverse(frame) * transform.rotation;
                     _recenterStart = -1f;
-                    _grabbedFrom = transform.position;
                 }
-                if (_grabHand == h && !pinching)
+                if (_holding[h] && !pinching)
                 {
-                    _grabHand = -1;
+                    NoteTurn();
+                    _holding[h] = false;
+                    _regrip = true;
                     Fingertips.ReleaseCapture(h, this);
+                    if (IsGrabbed) continue; // the other hand carries on
                     if (Vector3.Distance(transform.position, _grabbedFrom) > 0.02f) MoveHandle.MarkLearned();
                     Save();
                 }
             }
-
-            if (_grabHand >= 0 && hands.TryGetIndexTip(_grabHand == 0, out var p))
-            {
-                // Turn with the hand around the user so the panel keeps facing them, and keep its tilt.
-                var frame = HeadYaw(head, p, transform.rotation);
-                _targetRot = frame * _grabTurn;
-                _targetPos = p + frame * _grabOffset;
-                // Light smoothing hides hand tracking jitter without feeling laggy.
-                float k = 1f - Mathf.Exp(-25f * Time.unscaledDeltaTime);
-                transform.SetPositionAndRotation(Vector3.Lerp(transform.position, _targetPos, k),
-                    Quaternion.Slerp(transform.rotation, _targetRot, k));
-            }
+            if (IsGrabbed) Carry(head);
 
             // Recenter: a long left pinch that didn't grab anything. A finger on a fader or on
             // another panel's handle can look like a pinch; that one doesn't count.
-            if (recenterPinchSeconds > 0f && _grabHand < 0 && hands.IsPinching(left: true) &&
+            if (recenterPinchSeconds > 0f && !IsGrabbed && hands.IsPinching(left: true) &&
                 !Fingertips.IsCapturedByOther(0, this))
             {
                 if (_recenterStart < 0f) _recenterStart = Time.unscaledTime;
@@ -154,18 +155,45 @@ namespace LiveVR.UI
             else _recenterStart = float.MaxValue; // this pinch is doing something else; wait for the next one
         }
 
-        static Quaternion HeadYaw(Transform head, Vector3 point, Quaternion fallback)
+        /// <summary>Moves the panel with the one or two hands that hold it.</summary>
+        void Carry(Transform head)
         {
-            var flat = Vector3.ProjectOnPlane(point - head.position, Vector3.up);
-            return flat.sqrMagnitude > 1e-4f ? Quaternion.LookRotation(flat.normalized, Vector3.up) : Yaw(fallback);
+            bool both = _holding[0] && _holding[1];
+            if (!hands.TryGetIndexTip(_holding[0], out var a)) return;
+            var b = a;
+            if (both && !hands.TryGetIndexTip(false, out b)) return;
+
+            if (_regrip)
+            {
+                _regrip = false;
+                _carry.BackDegrees = 90f - tiltDegrees;
+                _carry.BelowEyes = belowEyes;
+                _carry.ForwardDegrees = forwardDegrees;
+                _carry.AboveEyes = aboveEyes;
+                var right = transform.right;
+                float yaw = Mathf.Atan2(-right.z, right.x) * Mathf.Rad2Deg;
+                float lean = Mathf.Atan2(transform.up.y, transform.forward.y) * Mathf.Rad2Deg;
+                if (both) _carry.Hold(Num(transform.position), yaw, lean, Num(head.position), Num(a), Num(b));
+                else _carry.Hold(Num(transform.position), yaw, lean, Num(head.position), Num(a));
+            }
+            float dt = Time.unscaledDeltaTime;
+            if (both) _carry.Move(Num(head.position), Num(a), Num(b), dt);
+            else _carry.Move(Num(head.position), Num(a), dt);
+
+            // Light smoothing hides hand tracking jitter without feeling laggy.
+            float k = 1f - Mathf.Exp(-25f * dt);
+            var to = new Vector3(_carry.Position.X, _carry.Position.Y, _carry.Position.Z);
+            var turn = Quaternion.Euler(0, _carry.Yaw, 0) * Quaternion.Euler(_carry.Lean - 90f, 0, 0);
+            transform.SetPositionAndRotation(Vector3.Lerp(transform.position, to, k), Quaternion.Slerp(transform.rotation, turn, k));
         }
 
-        static Quaternion Yaw(Quaternion q)
+        /// <summary>Once two hands have turned a panel, the words that say how are no longer needed.</summary>
+        void NoteTurn()
         {
-            var f = Vector3.ProjectOnPlane(q * Vector3.forward, Vector3.up);
-            if (f.sqrMagnitude < 1e-4f) f = Vector3.ProjectOnPlane(q * Vector3.up, Vector3.up);
-            return f.sqrMagnitude < 1e-6f ? Quaternion.identity : Quaternion.LookRotation(f.normalized, Vector3.up);
+            if (_holding[0] && _holding[1] && Mathf.Abs(_carry.TurnedByHands) > 10f) MoveHandle.MarkTurnLearned();
         }
+
+        static System.Numerics.Vector3 Num(Vector3 v) => new System.Numerics.Vector3(v.x, v.y, v.z);
 
         public void PlaceInFront(Transform head) => Place(FrontPose(new Pose(head.position, head.rotation)));
 
@@ -220,8 +248,11 @@ namespace LiveVR.UI
         void OnDisable()
         {
             _offSince = Time.unscaledTime;
-            if (_grabHand >= 0) Fingertips.ReleaseCapture(_grabHand, this);
-            _grabHand = -1;
+            for (int h = 0; h < 2; h++)
+            {
+                if (_holding[h]) Fingertips.ReleaseCapture(h, this);
+                _holding[h] = false;
+            }
         }
 
         void Save()
