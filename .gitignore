@@ -18,6 +18,8 @@ tools/hover-check/obj/
 tools/pads-check/bin/
 tools/pads-check/obj/
 tools/transport-check/bin/
+tools/reconnect-check/bin/
 tools/transport-check/obj/
+tools/reconnect-check/obj/
 tools/carry-check/bin/
 tools/carry-check/obj/

@@ -121,6 +121,19 @@ def test_drums_come_in_banks_of_16_and_only_when_they_change(song):
     assert [args[:4] for address, args in pads.diff(song) if address == "/livevr/pads/bank"] == [[2, -12, "", -1], [2, 36, "", -1]]
 
 
+def test_a_kit_loaded_onto_an_empty_track_shows_by_itself(surface, song):
+    song.tracks[:] = [track("1-MIDI", audio=False)]
+    assert do(surface, "mode", DRUM, 0)["/livevr/pads/track"] == [1, DRUM, "", -1, "", 0]
+    del surface.sent[:]
+    song.tracks[0].devices.append(drum_rack("808", {36: "Kick"}))
+    song.tracks[0].has_audio_output = True
+    for _ in range(3):
+        surface._push_pads(song)
+    sent = dict(surface.sent)
+    assert sent["/livevr/pads/track"] == [2, DRUM, "1-MIDI", 0xFF0000, "808", 0]
+    assert sent["/livevr/pads/bank"][:4] == [2, 36, "Kick", 36]
+
+
 def test_no_fitting_track_and_no_scale_in_an_older_live(song):
     del song.tracks[1:]
     del song.scale_intervals

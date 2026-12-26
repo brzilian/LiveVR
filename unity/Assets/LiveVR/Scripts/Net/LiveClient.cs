@@ -74,7 +74,7 @@ namespace LiveVR.Net
         /// <summary>What the drum and note pads play now, as the script reports it.</summary>
         public struct PadsTrackInfo
         {
-            public int Id;          // changes whenever another track or Drum Rack is shown
+            public int Id;          // changes whenever another track, Drum Rack or set is shown
             public int Mode;        // PadsDrum or PadsNote; -1: not reported yet
             public string Name;
             public int Rgb;         // -1: no track in the set fits
@@ -181,7 +181,12 @@ namespace LiveVR.Net
         float _lastMessage = -100f, _nextHello, _nextPing;
         bool _wasConnected;
         int _padsMode = -1; // what the pads panel asked for; -1: there is no such panel
-        float _nextPadsMode;
+        float _nextPadsMode, _lastPads;
+        int _padsId;        // the script's own id for the shown track; it starts from 1 in each set
+        int _padsShown;     // goes up each time another track is shown, over all sets
+        bool _padsQuiet;    // the script stopped reporting the pads
+        // It reports them about every 1.2 s, so this is more than one lost packet.
+        const float PadsQuietAfter = 2.7f;
         int _pingSeq;
         readonly Dictionary<int, long> _pings = new Dictionary<int, long>();
 
@@ -347,8 +352,17 @@ namespace LiveVR.Net
                 ForgetPads(); // Live may have restarted and count its ids from 1 again
             }
             _wasConnected = connected;
-            // Ask again until the script shows that mode: the message may have been lost.
-            if (connected && _padsMode >= 0 && PadsTrack.Mode != _padsMode && now >= _nextPadsMode) SetPadsMode(_padsMode, false);
+            // Opening a set starts the script afresh, and it then waits to be told about the pads.
+            // That can be too quick to show as a lost connection; only their reports stop.
+            if (connected && !_padsQuiet && PadsTrack.Mode >= 0 && now - _lastPads > PadsQuietAfter)
+            {
+                _padsQuiet = true;
+                _nextPadsMode = 0f;
+                SayHello();
+                Send("/livevr/workspace", workspace);
+            }
+            // Ask until the script shows that mode: the message may have been lost.
+            if (connected && _padsMode >= 0 && (_padsQuiet || PadsTrack.Mode != _padsMode) && now >= _nextPadsMode) SetPadsMode(_padsMode, false);
             ClipNotes.RemoveAll(n => n.To < now);
 
             if (Target == null) return;
@@ -356,7 +370,7 @@ namespace LiveVR.Net
             if (!connected && now >= _nextHello)
             {
                 _nextHello = now + 2f;
-                Send("/livevr/hello", replyPort, width, height);
+                SayHello();
             }
             if (now >= _nextPing)
             {
@@ -366,6 +380,8 @@ namespace LiveVR.Net
                 Send("/livevr/ping", _pingSeq);
             }
         }
+
+        void SayHello() => Send("/livevr/hello", replyPort, width, height);
 
         void Handle(string address, List<object> a, long receivedMicros)
         {
@@ -478,20 +494,32 @@ namespace LiveVR.Net
                 }
                 case "/livevr/pads/track":
                     if (Osc.Int(a, 1) != _padsMode) break; // sent before the script heard of the change
-                    if (Osc.Int(a, 0) != PadsTrack.Id) ForgetPads();
-                    PadsTrack = new PadsTrackInfo
+                    var shown = new PadsTrackInfo
                     {
-                        Id = Osc.Int(a, 0),
+                        Id = PadsTrack.Id,
                         Mode = Osc.Int(a, 1),
                         Name = Osc.Str(a, 2),
                         Rgb = Osc.Int(a, 3, -1),
                         Instrument = Osc.Str(a, 4),
                         Armed = Osc.Int(a, 5) != 0,
                     };
+                    // After a silence the same id can mean another set's track. If it looks the same,
+                    // a packet or two was lost: keep its notes sounding, but take its drums anew.
+                    bool other = _padsQuiet && (shown.Name != PadsTrack.Name || shown.Instrument != PadsTrack.Instrument);
+                    if (PadsTrack.Mode < 0 || Osc.Int(a, 0) != _padsId || other)
+                    {
+                        ForgetPads();
+                        shown.Id = ++_padsShown;
+                    }
+                    else if (_padsQuiet) DrumBanks.Clear();
+                    _padsId = Osc.Int(a, 0);
+                    _padsQuiet = false;
+                    _lastPads = Time.unscaledTime;
+                    PadsTrack = shown;
                     break;
                 case "/livevr/pads/bank":
                 {
-                    if (Osc.Int(a, 0) != PadsTrack.Id || PadsTrack.Mode != _padsMode) break;
+                    if (Osc.Int(a, 0) != _padsId || PadsTrack.Mode != _padsMode) break;
                     var bank = new DrumInfo[DrumBank];
                     bool any = false;
                     for (int i = 0; i < DrumBank; i++)
