@@ -64,7 +64,7 @@ namespace LiveVR.Panels
         void Cover(GlassPanel other, bool dim)
         {
             if (other.Placement != null && other.Placement.IsGrabbed) return; // in the hand: keep it in sight
-            if (!Overlaps(other.transform, other.Corner, -other.Corner)) return;
+            if (!Overlaps(other.transform, other.Corner, other.NearCorner)) return;
             int before = _hidden.Count;
             foreach (var r in other.GetComponentsInChildren<Renderer>())
             {
@@ -101,8 +101,8 @@ namespace LiveVR.Panels
                 y0 = Mathf.Min(y0, p.y); y1 = Mathf.Max(y1, p.y);
                 z0 = Mathf.Min(z0, p.z); z1 = Mathf.Max(z1, p.z);
             }
-            var half = _owner.Corner;
-            return x1 > -half.x && x0 < half.x && z1 > -half.z && z0 < half.z && y1 > -ReachBelow && y0 < ReachAbove;
+            Vector3 far = _owner.Corner, near = _owner.NearCorner;
+            return x1 > near.x && x0 < far.x && z1 > near.z && z0 < far.z && y1 > -ReachBelow && y0 < ReachAbove;
         }
     }
 }

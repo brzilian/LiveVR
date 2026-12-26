@@ -12,7 +12,8 @@ namespace LiveVR
     /// scene with the Meta camera rig, passthrough and hand tracking, and press Play.
     ///
     /// It connects to the bridge and the LiveVR Remote Script, and opens the workspace's
-    /// panels: the clip launcher, the mixer, the device macros and the pads, and the dock that hides them.
+    /// panels: the clip launcher, the mixer, the device macros, the pads and the transport bar, and the
+    /// dock that hides them.
     /// Use it instead of SpikeRig (turn the SpikeRig GameObject off, or use another scene):
     /// both open the same network ports.
     /// </summary>
@@ -32,6 +33,8 @@ namespace LiveVR
         public bool showMacros = true;
         [Tooltip("Drum and note pads.")]
         public bool showPads = true;
+        [Tooltip("The transport bar: play, stop, tempo, and behind More recording, overdub, metronome, tap, undo and launch quantization.")]
+        public bool showTransport = true;
         [Tooltip("The dock: an icon per panel that hides it or brings it back.")]
         public bool showDock = true;
         [Tooltip("Shrink the mixer to faders and meters while no hand is near it. Untick for the full mixer all the time.")]
@@ -66,6 +69,7 @@ namespace LiveVR
         MixerPanel _mixer;
         MacrosPanel _macros;
         PadsPanel _pads;
+        TransportPanel _transport;
         DockPanel _dock;
 
         public LiveClient Live => _live;
@@ -183,10 +187,13 @@ namespace LiveVR
                 _pads.rightOf = _macros != null && _macros.rightOf != null ? _macros : _clips != null ? (GlassPanel)_clips : _mixer;
             }
 
+            if (showTransport) _transport = OpenPanel<TransportPanel>("Transport");
+
             GlassPanel panel = _clips;
             if (panel == null) panel = _mixer;
             if (panel == null) panel = _macros;
             if (panel == null) panel = _pads;
+            if (panel == null) panel = _transport;
             if (showDock && panel != null)
             {
                 _dock = OpenPanel<DockPanel>("Dock");
@@ -195,6 +202,7 @@ namespace LiveVR
                 if (_clips != null) _dock.Add(_clips, "ClipLauncher", "Session", ShapeMesh.SessionIcon(DockPanel.IconSize));
                 if (_macros != null) _dock.Add(_macros, "Macros", "Macros", ShapeMesh.MacrosIcon(DockPanel.IconSize));
                 if (_pads != null) _dock.Add(_pads, "Pads", "Pads", ShapeMesh.PadsIcon(DockPanel.IconSize));
+                if (_transport != null) _dock.Add(_transport, "Transport", "Transport", ShapeMesh.TransportIcon(DockPanel.IconSize));
             }
 
             if (showReadout && panel != null)
@@ -244,6 +252,7 @@ namespace LiveVR
                 _pads.pressDepth = pressDepthMm / 1000f;
                 _pads.slowGain = faderSlowGain;
             }
+            if (_transport != null) _transport.pressDepth = pressDepthMm / 1000f;
             if (_dock != null) _dock.pressDepth = pressDepthMm / 1000f;
             // Lets you switch workspace from the Inspector while playing, until the palm menu exists.
             Workspace.Current = workspace;

@@ -178,6 +178,21 @@ namespace LiveVR.UI
                 Area(x0 - dx + dy, y0 - dy - dx, x1 + dx + dy, y1 + dy - dx, x1 + dx - dy, y1 + dy + dx, x0 - dx - dy, y0 - dy + dx);
             }
 
+            /// <summary>A stroke along a circle, clockwise between two angles in degrees from 12 o'clock.</summary>
+            public void Arc(float x, float y, float r, float from, float to, float line)
+            {
+                int steps = System.Math.Max(1, (int)System.Math.Ceiling((to - from) / 15f));
+                float r0 = r - line / 2f, r1 = r + line / 2f;
+                for (int k = 0; k < steps; k++)
+                {
+                    float a = (from + (to - from) * k / steps) * Mathf.PI / 180f, b = (from + (to - from) * (k + 1) / steps) * Mathf.PI / 180f;
+                    Area(x + r1 * Mathf.Sin(a), y - r1 * Mathf.Cos(a), x + r1 * Mathf.Sin(b), y - r1 * Mathf.Cos(b),
+                        x + r0 * Mathf.Sin(b), y - r0 * Mathf.Cos(b), x + r0 * Mathf.Sin(a), y - r0 * Mathf.Cos(a));
+                }
+            }
+
+            public void Dot(float x, float y, float r) => Arc(x, y, r / 2f, 0f, 360f, r);
+
             /// <summary>A filled four-sided area. Corners go clockwise as seen on the screen.</summary>
             public void Area(float ax, float ay, float bx, float by, float cx, float cy, float dx, float dy) =>
                 Quad(V, T, At(ax, ay), At(bx, by), At(cx, cy), At(dx, dy));
@@ -250,6 +265,62 @@ namespace LiveVR.UI
                 i.Line(x, y, x, y + w, 1.2f);
                 i.Line(x + w, y, x + w, y + w, 1.2f);
             }
+        });
+
+        /// <summary>A play mark and two bars.</summary>
+        public static Mesh TransportIcon(float size) => Drawn("Transport icon", size, 0f, i =>
+        {
+            i.Area(4f, 5.5f, 13f, 12f, 13f, 12f, 4f, 18.5f);
+            i.Line(17f, 6f, 17f, 18f, 1.6f);
+            i.Line(20.5f, 6f, 20.5f, 18f, 1.6f);
+        });
+
+        /// <summary>A record dot inside a clip.</summary>
+        public static Mesh RecordClipIcon(float size) => Drawn("Record clip icon", size, 0f, i =>
+        {
+            i.Line(3f, 5f, 21f, 5f, 2f);
+            i.Line(3f, 19f, 21f, 19f, 2f);
+            i.Line(3f, 5f, 3f, 19f, 2f);
+            i.Line(21f, 5f, 21f, 19f, 2f);
+            i.Dot(12f, 12f, 4.2f);
+        });
+
+        /// <summary>A metronome with its arm to the right.</summary>
+        public static Mesh MetronomeIcon(float size) => Drawn("Metronome icon", size, 0f, i =>
+        {
+            i.Line(8.5f, 3.5f, 15.5f, 3.5f, 2f);
+            i.Line(15.5f, 3.5f, 19f, 20.5f, 2f);
+            i.Line(19f, 20.5f, 5f, 20.5f, 2f);
+            i.Line(5f, 20.5f, 8.5f, 3.5f, 2f);
+            i.Line(12f, 15f, 18.5f, 6f, 2f);
+        });
+
+        /// <summary>A dot in a ring: tap here.</summary>
+        public static Mesh TapIcon(float size) => Drawn("Tap icon", size, 0f, i =>
+        {
+            i.Dot(12f, 12f, 3.6f);
+            i.Arc(12f, 12f, 8.5f, 0f, 360f, 2.2f);
+        });
+
+        /// <summary>An arrow that turns back to the left (undo), or on to the right.</summary>
+        public static Mesh UndoIcon(float size, bool redo) => Drawn(redo ? "Redo icon" : "Undo icon", size, 0f, i =>
+        {
+            const float line = 2.4f;
+            float X(float x) => redo ? 24f - x : x;
+            i.Line(X(8f), 4.5f, X(3.5f), 9f, line);
+            i.Line(X(3.5f), 9f, X(8f), 13.5f, line);
+            i.Line(X(5f), 9f, X(14f), 9f, line);
+            if (redo) i.Arc(10f, 14.5f, 5.5f, 180f, 360f, line);
+            else i.Arc(14f, 14.5f, 5.5f, 0f, 180f, line);
+            i.Line(X(14f), 20f, X(9f), 20f, line);
+        });
+
+        /// <summary>An open arrowhead, up or down.</summary>
+        public static Mesh ChevronIcon(float size, bool up) => Drawn(up ? "Up icon" : "Down icon", size, 0f, i =>
+        {
+            float tip = up ? 8.5f : 15.5f, ends = up ? 15.5f : 8.5f;
+            i.Line(5f, ends, 12f, tip, 3f);
+            i.Line(12f, tip, 19f, ends, 3f);
         });
 
         /// <summary>A push pin: a tilted outline, or upright and filled when <paramref name="pinned"/>.</summary>

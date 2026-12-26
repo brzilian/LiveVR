@@ -40,7 +40,7 @@ namespace LiveVR.Panels
         const float BelowGap = 0.010f; // more than Clearance, so the handle's hint fits too
         const float ShowSeconds = 0.28f, ShrunkTo = 0.08f, EdgeLine = 0.0008f;
 
-        static readonly Color Amber = new Color(1f, 0.69f, 0.23f);
+        protected static readonly Color LostAmber = new Color(1f, 0.69f, 0.23f);
 
         protected Workspace.Sizes S;
         protected float Width, Depth;
@@ -61,7 +61,9 @@ namespace LiveVR.Panels
         /// <summary>The slab itself.</summary>
         public Renderer Glass { get; private set; }
         /// <summary>The far right corner at full size, from the panel's origin.</summary>
-        public Vector3 Corner => new Vector3(Width / 2f, 0, Depth / 2f);
+        public virtual Vector3 Corner => new Vector3(Width / 2f, 0, Depth / 2f);
+        /// <summary>The near left corner at full size, from the panel's origin.</summary>
+        public Vector3 NearCorner => new Vector3(-Width / 2f, 0, -Depth / 2f);
         /// <summary>1, or less while another panel has opened over this one (see <see cref="PanelCover"/>).</summary>
         public float CoverDim { get; set; } = 1f;
         /// <summary>Off: hidden in the dock.</summary>
@@ -268,7 +270,7 @@ namespace LiveVR.Panels
             else
             {
                 _status.text = "Reconnecting to Live...";
-                _status.color = Amber;
+                _status.color = LostAmber;
             }
             return (connected ? 1f : 0.4f) * CoverDim; // spec: on a drop, panels dim to 40% and ignore touches
         }

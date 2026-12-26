@@ -127,6 +127,29 @@ namespace LiveVR.Net
         /// <summary>Track index for mixer commands to the master.</summary>
         public const int Master = -1;
 
+        public enum ClipRecord { Idle = 0, Recording = 1, Starting = 2 }
+
+        /// <summary>The transport's switches, as Live has them now.</summary>
+        public struct TransportInfo
+        {
+            /// <summary>False until the script has sent it. A script from before the transport bar never does.</summary>
+            public bool Known;
+            public bool Record, Overdub, Metronome, CanUndo, CanRedo;
+            /// <summary>Recording a new clip, as opposed to the Arrangement (<see cref="Record"/>).</summary>
+            public ClipRecord Clip;
+            /// <summary>Some track is armed, so there is something to record a clip on.</summary>
+            public bool Armed;
+            /// <summary>Live's launch quantization, see <see cref="LiveVR.Interaction.LaunchQuantization"/>.</summary>
+            public int Quantization;
+            public int Numerator, Denominator;
+        }
+
+        public TransportInfo Transport { get; private set; } = new TransportInfo { Quantization = 4, Numerator = 4, Denominator = 4 };
+        /// <summary>The song position as Live shows it, counted from 1. Beats are the time signature's.</summary>
+        public int Bar { get; private set; } = 1;
+        public int BeatInBar { get; private set; } = 1;
+        public int Sixteenth { get; private set; } = 1;
+
         public RackInfo Rack { get; private set; }
         public const int MaxMacros = 16;
         public MacroInfo[] Macros { get; } = new MacroInfo[MaxMacros];
@@ -256,6 +279,16 @@ namespace LiveVR.Net
 
         public void Play() => Send("/livevr/transport/play");
         public void Stop() => Send("/livevr/transport/stop");
+        public void SetTempo(float bpm) => Send("/livevr/transport/tempo", bpm);
+        /// <summary>Live's Arrangement Record button.</summary>
+        public void SetRecord(bool on) => Send("/livevr/transport/record", on ? 1 : 0);
+        /// <summary>Records a new clip on the armed tracks. While one records: ends it, and it loops.</summary>
+        public void RecordClip() => Send("/livevr/transport/record_clip");
+        public void SetOverdub(bool on) => Send("/livevr/transport/overdub", on ? 1 : 0);
+        public void SetMetronome(bool on) => Send("/livevr/transport/metronome", on ? 1 : 0);
+        public void SetQuantization(int value) => Send("/livevr/transport/quantization", value);
+        public void Undo() => Send("/livevr/transport/undo");
+        public void Redo() => Send("/livevr/transport/redo");
 
         public void SetWorkspace(string name)
         {
@@ -343,6 +376,27 @@ namespace LiveVR.Net
                 case "/livevr/beat":
                     Beat = Osc.Int(a, 0);
                     LastBeatAt = Time.unscaledTime;
+                    break;
+                case "/livevr/transport":
+                    Transport = new TransportInfo
+                    {
+                        Known = true,
+                        Record = Osc.Int(a, 0) != 0,
+                        Clip = (ClipRecord)Mathf.Clamp(Osc.Int(a, 1), 0, 2),
+                        Armed = Osc.Int(a, 2) != 0,
+                        Overdub = Osc.Int(a, 3) != 0,
+                        Metronome = Osc.Int(a, 4) != 0,
+                        CanUndo = Osc.Int(a, 5) != 0,
+                        CanRedo = Osc.Int(a, 6) != 0,
+                        Quantization = Osc.Int(a, 7),
+                        Numerator = Mathf.Max(1, Osc.Int(a, 8, 4)),
+                        Denominator = Mathf.Max(1, Osc.Int(a, 9, 4)),
+                    };
+                    break;
+                case "/livevr/position":
+                    Bar = Osc.Int(a, 0, 1);
+                    BeatInBar = Osc.Int(a, 1, 1);
+                    Sixteenth = Osc.Int(a, 2, 1);
                     break;
                 case "/livevr/pong":
                     int seq = Osc.Int(a, 0);

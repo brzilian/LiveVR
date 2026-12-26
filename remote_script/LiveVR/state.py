@@ -45,6 +45,36 @@ def track_stop_state(track):
     return TRACK_IDLE
 
 
+CLIP_IDLE, CLIP_RECORDING, CLIP_STARTING = range(3)
+
+
+def clip_recording(song):
+    """(state, 1 if a track is armed) for recording new clips. Overdubbing an old clip doesn't count."""
+    state, armed = CLIP_IDLE, 0
+    for track in song.tracks:
+        if track_arm(track) != 1:
+            continue
+        armed = 1
+        slots = track.clip_slots
+        playing, fired = getattr(track, "playing_slot_index", -1), getattr(track, "fired_slot_index", -1)
+        if 0 <= playing < len(slots) and slots[playing].has_clip:
+            clip = slots[playing].clip
+            if clip.is_recording and not getattr(clip, "is_overdubbing", False):
+                return CLIP_RECORDING, armed
+        if 0 <= fired < len(slots) and getattr(slots[fired], "will_record_on_start", False):
+            state = CLIP_STARTING
+    return state, armed
+
+
+def song_position(song):
+    """(bar, beat, sixteenth), counted from 1 as Live shows them."""
+    t = song.get_current_beats_song_time()
+    try:
+        return int(t.bars), int(t.beats), int(t.sub_division)
+    except AttributeError:
+        return tuple(int(part) for part in str(t).split(".")[:3])
+
+
 def mixer_strip(track, master=False):
     """What one mixer strip shows: (volume, volume text, pan, pan text, mute, solo, muted_via_solo).
 
@@ -191,6 +221,11 @@ class SetMirror:
     def reset(self):
         self._sent = {}
 
+    def forget(self, *keys):
+        """Send these again, changed or not."""
+        for key in keys:
+            self._sent.pop(key, None)
+
     def _changed(self, key, value):
         if self._sent.get(key) != value:
             self._sent[key] = value
@@ -263,6 +298,18 @@ class SetMirror:
                         value = (state, "", NO_COLOR)
                 if self._changed(("clip", col, row), value):
                     yield "/livevr/clip", [col, row] + list(value)
+
+    def transport(self, song):
+        """Yield /livevr/transport and /livevr/position when they changed."""
+        clip, armed = clip_recording(song)
+        info = (int(bool(song.record_mode)), clip, armed, int(bool(song.session_record)), int(bool(song.metronome)),
+                int(bool(getattr(song, "can_undo", True))), int(bool(getattr(song, "can_redo", True))),
+                int(song.clip_trigger_quantization), int(song.signature_numerator), int(song.signature_denominator))
+        if self._changed("transport", info):
+            yield "/livevr/transport", list(info)
+        position = song_position(song)
+        if self._changed("position", position):
+            yield "/livevr/position", list(position)
 
     def _strips(self, song):
         """(slot, track or None, is_master) for each mixer strip; the master is slot `width`."""
