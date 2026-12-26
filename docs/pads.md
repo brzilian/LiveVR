@@ -27,6 +27,7 @@ One panel with 40 mm pads, 12 mm between them. **Drum** plays a Drum Rack on 16 
 | Velocity | Press it, then press a pad and drag **up or down**. Lifting plays the pad once. Each drum has its own velocity; all notes share one. Press **Velocity** again to play. |
 | Accent | Every pad plays at 127. |
 | Octave | Moves the notes up or down in Note mode. Each track remembers its octave. |
+| Following Live | A kit loaded onto a track without one shows within a second, unless the pads already play another Drum Rack. After opening another set, the pads follow within a few seconds. |
 | Lights | A pad lights up when a clip on that track plays its note, and when another pad with the same note is held. |
 
 The panel opens to the right of the clip launcher and has an icon in the dock. It remembers

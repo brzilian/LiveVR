@@ -22,3 +22,4 @@ jobs:
       - run: dotnet run --project tools/pads-check
       - run: dotnet run --project tools/carry-check
       - run: dotnet run --project tools/transport-check
+      - run: dotnet run --project tools/reconnect-check

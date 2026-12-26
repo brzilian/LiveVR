@@ -1,0 +1,19 @@
+<!--
+  Runs the real client (unity/.../Net/LiveClient.cs) against a stand-in for the Remote Script,
+  and fails if the drum pads would go stale when a kit is loaded or another set is opened.
+  Run from the repo root: dotnet run (project option) tools/reconnect-check
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <NoWarn>CS0649</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <Compile Include="Stubs.cs" />
+    <Compile Include="../../unity/Assets/LiveVR/Scripts/Net/*.cs" />
+  </ItemGroup>
+</Project>
