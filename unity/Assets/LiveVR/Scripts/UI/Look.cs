@@ -55,8 +55,15 @@ namespace LiveVR.UI
         }
 
         /// <summary>
+        /// A line of TMP's default font is about 1.6 cap heights tall with its accents and tails.
+        /// In a lower box, TMP's ellipsis mode drops the whole text instead of shortening it.
+        /// </summary>
+        const float LinePerCap = 1.8f;
+
+        /// <summary>
         /// World-space TextMeshPro lying flat on the parent, reading along +X with its top
         /// toward +Z. <paramref name="capHeight"/> is in meters (spec: 5 mm Perform, 4 mm Produce).
+        /// Text is centered up and down in the box, which grows if it is too low for a line.
         /// </summary>
         public static TextMeshPro Label(Transform parent, string name, Vector3 localPos, Vector2 box, float capHeight,
             TextAlignmentOptions align, Color color)
@@ -72,7 +79,7 @@ namespace LiveVR.UI
             t.alignment = align;
             t.textWrappingMode = TextWrappingModes.NoWrap;
             t.overflowMode = TextOverflowModes.Ellipsis;
-            t.rectTransform.sizeDelta = box;
+            t.rectTransform.sizeDelta = new Vector2(box.x, Mathf.Max(box.y, capHeight * LinePerCap));
             t.text = "";
             return t;
         }
