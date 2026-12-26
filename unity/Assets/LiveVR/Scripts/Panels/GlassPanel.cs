@@ -38,6 +38,8 @@ namespace LiveVR.Panels
         protected const float GlassTop = -TileThickness;
 
         const float BelowGap = 0.010f; // more than Clearance, so the handle's hint fits too
+        /// <summary>To shrink away for another workspace, and to come up in the new one.</summary>
+        public const float SwapSeconds = 0.13f;
         const float ShowSeconds = 0.28f, ShrunkTo = 0.08f, EdgeLine = 0.0008f;
 
         protected static readonly Color LostAmber = new Color(1f, 0.69f, 0.23f);
@@ -66,6 +68,10 @@ namespace LiveVR.Panels
         public Vector3 NearCorner => new Vector3(-Width / 2f, 0, -Depth / 2f);
         /// <summary>1, or less while another panel has opened over this one (see <see cref="PanelCover"/>).</summary>
         public float CoverDim { get; set; } = 1f;
+        /// <summary>Open here instead of at the remembered place. Set it before the panel starts.</summary>
+        public Pose? OpenAt;
+        /// <summary>It opens over the others: they give way to it, never the other way round.</summary>
+        public virtual bool OnTop => false;
         /// <summary>Off: hidden in the dock.</summary>
         public bool Shown { get; private set; } = true;
 
@@ -82,8 +88,10 @@ namespace LiveVR.Panels
         Vector3 _homePosition;
         Quaternion _homeRotation;
 
+        float _size = 1f, _sizeTo = 1f; // of a panel that comes or goes with its workspace
+
         /// <summary>Not being carried, shown or hidden: a panel on the move would drag its own faders.</summary>
-        protected bool Still => !_moving && !_startHidden && Placement != null && !Placement.IsGrabbed;
+        protected bool Still => !_moving && !_startHidden && _size == 1f && Placement != null && !Placement.IsGrabbed;
 
         void OnEnable() => All.Add(this);
 
@@ -94,7 +102,30 @@ namespace LiveVR.Panels
         {
             Shown = false;
             _startHidden = true;
+            _size = _sizeTo = 1f;
             transform.localScale = new Vector3(0.001f, 0.001f, 0.001f);
+        }
+
+        /// <summary>Comes up in its place, unseen until it has found it. Call right after making the panel.</summary>
+        public void GrowIn()
+        {
+            _size = 0f;
+            _sizeTo = 1f;
+            transform.localScale = new Vector3(0.001f, 0.001f, 0.001f);
+        }
+
+        /// <summary>Shrinks away where it is. The app then takes it down.</summary>
+        public void ShrinkOut()
+        {
+            if (!_moving && !_startHidden) _sizeTo = 0f;
+        }
+
+        void Resize()
+        {
+            if (_sizeTo == 1f && (Placement == null || !Placement.IsPlaced)) return;
+            _size = Mathf.Clamp01(_size + (_sizeTo - 0.5f) * 2f * Time.unscaledDeltaTime / SwapSeconds);
+            float s = Mathf.Max(0.001f, _size * _size * (3f - 2f * _size));
+            transform.localScale = new Vector3(s, s, s);
         }
 
         /// <summary>Shrinks the panel into its dock icon, or brings it back to its place.</summary>
@@ -141,6 +172,7 @@ namespace LiveVR.Panels
                 gameObject.SetActive(false);
                 return;
             }
+            if (_size != _sizeTo) Resize();
             if (!_moving) return;
             _show = Mathf.Clamp01(_show + (Shown ? 1f : -1f) * Time.unscaledDeltaTime / ShowSeconds);
             Animate();
@@ -184,7 +216,8 @@ namespace LiveVR.Panels
             var r = slab.GetComponent<Renderer>();
             if (Look.GlassMaterial != null) r.sharedMaterial = Look.GlassMaterial;
             else if (Look.Solid != null) r.sharedMaterial = Look.Solid; // no glass material: an opaque dark slab
-            Look.SetColor(r, Look.GlassMaterial != null ? Look.Glass : new Color(0.07f, 0.07f, 0.08f));
+            if (Look.GlassMaterial != null) Look.MakeGlass(r);
+            else Look.SetColor(r, new Color(0.07f, 0.07f, 0.08f));
             Glass = r;
             for (int i = 0; i < 4; i++) _edge[i] = Look.Shape(transform, "Edge", ShapeMesh.Box(1f, 1f), Look.Edge * 0.8f);
             _handle = MoveHandle.Create(transform, Vector3.zero);
@@ -220,7 +253,7 @@ namespace LiveVR.Panels
         }
 
         /// <summary>Makes the panel movable and remembers its place under this id. Call after BuildChrome.</summary>
-        protected void AddPlacement(string id)
+        protected void AddPlacement(string id, bool remembered = true)
         {
             Placement = gameObject.AddComponent<PanelPlacement>();
             Placement.panelId = id;
@@ -228,6 +261,8 @@ namespace LiveVR.Panels
             Placement.handle = _handle;
             _handle.Attach(Placement);
             Placement.size = new Vector2(Width, Depth);
+            Placement.remembered = remembered;
+            if (OpenAt != null) Placement.PutAt(OpenAt.Value);
         }
 
         /// <summary>The four arrows that move the window over the tracks: a bank back, one back, one on, a bank on.</summary>
@@ -255,7 +290,7 @@ namespace LiveVR.Panels
             if (Placement != null && leftOf != null) Placement.leftOf = leftOf.Placement;
             if (Placement != null && rightOf != null) Placement.rightOf = rightOf.Placement;
             if (Placement != null) Attach();
-            foreach (var t in Targets) t.asleep = _moving || _startHidden; // small, it could end up right under the finger
+            foreach (var t in Targets) t.asleep = _moving || _startHidden || _size != 1f; // small, it could end up right under the finger
             foreach (var t in Targets) t.tap.pressDepth = pressDepth; // tunable while playing
 
             bool grabbed = Placement != null && Placement.IsGrabbed;

@@ -6,7 +6,7 @@ namespace LiveVR.Input
     /// <summary>
     /// Mouse and keyboard stand-in for hands, so the whole loop (pads, bridge, Live)
     /// can be tested from the Unity Editor on the Mac. Click a pad or tile, drag a fader, or hold
-    /// keys 1-4 for the four pads.
+    /// keys 1-4 for the four pads. M opens and closes the palm menu.
     /// </summary>
     public class EditorPointer : MonoBehaviour
     {
@@ -53,6 +53,9 @@ namespace LiveVR.Input
             }
         }
 
+        /// <summary>M was pressed: the palm menu, for want of a palm.</summary>
+        public static bool MenuKeyDown() => KeyMDown();
+
         /// <summary>Where the mouse points on a panel, for panels that react to a hand nearby.</summary>
         public static bool TryPoint(Transform surface, out Vector3 point)
         {
@@ -78,18 +81,21 @@ namespace LiveVR.Input
             UnityEngine.InputSystem.Keyboard.current?[UnityEngine.InputSystem.Key.Digit1 + i];
         static bool KeyDown(int i) => DigitKey(i)?.wasPressedThisFrame ?? false;
         static bool KeyUp(int i) => DigitKey(i)?.wasReleasedThisFrame ?? false;
+        static bool KeyMDown() => UnityEngine.InputSystem.Keyboard.current?.mKey.wasPressedThisFrame ?? false;
 #elif ENABLE_LEGACY_INPUT_MANAGER
         static bool MouseDown() => UnityEngine.Input.GetMouseButtonDown(0);
         static bool MouseUp() => UnityEngine.Input.GetMouseButtonUp(0);
         static Vector3 MousePosition() => UnityEngine.Input.mousePosition;
         static bool KeyDown(int i) => UnityEngine.Input.GetKeyDown(KeyCode.Alpha1 + i);
         static bool KeyUp(int i) => UnityEngine.Input.GetKeyUp(KeyCode.Alpha1 + i);
+        static bool KeyMDown() => UnityEngine.Input.GetKeyDown(KeyCode.M);
 #else
         static bool MouseDown() => false;
         static bool MouseUp() => false;
         static Vector3 MousePosition() => Vector3.zero;
         static bool KeyDown(int i) => false;
         static bool KeyUp(int i) => false;
+        static bool KeyMDown() => false;
 #endif
     }
 }

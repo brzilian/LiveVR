@@ -28,7 +28,7 @@ from low down, its middle comes nearer to your face. Move your hand away from yo
 **Turn.** The bar is 110 mm long, which is cramped for two hands. It opens to 320 mm while one hand
 holds it and shows a grip with a turn arrow at each end. *Other hand here to turn* appears under the free
 grip until you have turned a panel once. A panel turns 60° at most, and within 4° of
-straight it faces you exactly. Recenter (left pinch, 1.5 s, away from the bars) also undoes the turn.
+straight it faces you exactly. Recenter (on the [palm menu](palm-menu.md), or a left pinch, 1.5 s, away from the bars) also undoes the turn.
 
 Settings are on each panel's **PanelPlacement** component while the app runs: *Tilt Degrees*
 (first placement, and the tilt low down; 0 is flat), *Below Eyes*, *Forward Degrees* and *Above Eyes*.

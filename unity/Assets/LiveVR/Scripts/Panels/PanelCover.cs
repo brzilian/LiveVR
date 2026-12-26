@@ -18,7 +18,9 @@ namespace LiveVR.Panels
         const float ReachBelow = 0.08f, ReachAbove = 0.015f;
         const float CheckEvery = 0.2f;
 
-        readonly GlassPanel _owner;
+        readonly GlassPanel _owner; // null: something else that opens over the panels
+        readonly Transform _at;
+        readonly Vector3 _far, _near;
         readonly List<Renderer> _hidden = new List<Renderer>();
         readonly List<PokeTarget> _buttons = new List<PokeTarget>();
         readonly List<TouchSlider> _sliders = new List<TouchSlider>();
@@ -27,7 +29,19 @@ namespace LiveVR.Panels
         float _next;
         bool _on;
 
-        public PanelCover(GlassPanel owner) => _owner = owner;
+        public PanelCover(GlassPanel owner)
+        {
+            _owner = owner;
+            _at = owner.transform;
+        }
+
+        /// <summary>For something flat that isn't a panel, given by its far right and near left corners.</summary>
+        public PanelCover(Transform at, Vector3 far, Vector3 near)
+        {
+            _at = at;
+            _far = far;
+            _near = near;
+        }
 
         /// <param name="on">The owner is open.</param>
         /// <param name="dim">Dim the neighbors it covers, to show that it is there for a moment only.</param>
@@ -44,7 +58,7 @@ namespace LiveVR.Panels
             _next = Time.unscaledTime + CheckEvery; // either panel may have moved
             Clear();
             foreach (var other in GlassPanel.All)
-                if (other != _owner) Cover(other, dim);
+                if (other != _owner && !(_owner != null && other.OnTop)) Cover(other, dim);
         }
 
         public void Clear()
@@ -96,12 +110,12 @@ namespace LiveVR.Panels
             for (int i = 0; i < 8; i++)
             {
                 var corner = new Vector3((i & 1) == 0 ? a.x : b.x, (i & 2) == 0 ? a.y : b.y, (i & 4) == 0 ? a.z : b.z);
-                var p = _owner.transform.InverseTransformPoint(t.TransformPoint(corner));
+                var p = _at.InverseTransformPoint(t.TransformPoint(corner));
                 x0 = Mathf.Min(x0, p.x); x1 = Mathf.Max(x1, p.x);
                 y0 = Mathf.Min(y0, p.y); y1 = Mathf.Max(y1, p.y);
                 z0 = Mathf.Min(z0, p.z); z1 = Mathf.Max(z1, p.z);
             }
-            Vector3 far = _owner.Corner, near = _owner.NearCorner;
+            Vector3 far = _owner != null ? _owner.Corner : _far, near = _owner != null ? _owner.NearCorner : _near;
             return x1 > near.x && x0 < far.x && z1 > near.z && z0 < far.z && y1 > -ReachBelow && y0 < ReachAbove;
         }
     }

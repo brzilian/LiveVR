@@ -31,12 +31,25 @@ namespace LiveVR.Panels
             public MeshRenderer Bar, Outline, Rim;
         }
 
+        /// <summary>Say how to open the palm menu, until it has been opened once.</summary>
+        public bool explainMenu;
+        GameObject _hint;
+        TextMeshPro _hintWords;
+
         readonly List<Item> _items = new List<Item>();
 
         /// <summary>Adds a panel's icon. Call before the dock starts. Hides the panel if it was hidden last time.</summary>
         public void Add(GlassPanel panel, string id, string label, Mesh icon)
         {
             _items.Add(new Item { Panel = panel, Id = id, Label = label, Icon = icon });
+            if (PlayerPrefs.GetString(Key(id), "") == "1") panel.StartHidden();
+        }
+
+        /// <summary>The panel was rebuilt: its icon now stands for the new one.</summary>
+        public void Replace(string id, GlassPanel panel)
+        {
+            foreach (var item in _items)
+                if (item.Id == id) item.Panel = panel;
             if (PlayerPrefs.GetString(Key(id), "") == "1") panel.StartHidden();
         }
 
@@ -69,6 +82,10 @@ namespace LiveVR.Panels
                 Targets[i] = b.Target;
             }
             AddPlacement("Dock");
+            if (!explainMenu || PalmMenu.Learned) return;
+            _hint = MoveHandle.Hint(transform, "", 0.146f, out _hintWords);
+            _hint.transform.localPosition = new Vector3(0, GlassTop, -Depth / 2f - MoveHandle.Clearance - 0.008f); // clear of the handle's own words
+            _hint.SetActive(true);
         }
 
         void Toggle(Item item)
@@ -83,6 +100,11 @@ namespace LiveVR.Panels
         {
             if (Placement == null) return;
             UpdateChrome(true);
+            if (_hint != null)
+            {
+                if (_hint.activeSelf == PalmMenu.Learned) _hint.SetActive(!PalmMenu.Learned);
+                SetText(_hintWords, AppSettings.MenuOnLeft ? "Turn your left palm to your face for the menu" : "Turn your right palm to your face for the menu");
+            }
             foreach (var item in _items)
             {
                 bool on = item.Panel.Shown;

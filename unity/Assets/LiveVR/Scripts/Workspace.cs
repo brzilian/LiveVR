@@ -9,7 +9,7 @@ namespace LiveVR
     ///
     /// Panels read <see cref="EditingLocked"/> before offering an editing action, and the
     /// Remote Script refuses editing commands in Perform too, so a lock can't be skipped.
-    /// Until the palm menu exists, the workspace is picked on the LiveVRApp component.
+    /// The app starts in the one picked on the LiveVRApp component; the palm menu switches it.
     /// </summary>
     public enum WorkspaceKind { Perform, Produce }
 

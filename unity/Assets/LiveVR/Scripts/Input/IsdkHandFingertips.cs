@@ -1,3 +1,4 @@
+using LiveVR.Interaction;
 using Oculus.Interaction.Input;
 using UnityEngine;
 
@@ -153,6 +154,33 @@ namespace LiveVR.Input
         {
             var hand = left ? _left : _right;
             return hand != null && hand.IsTrackedDataValid && hand.GetIndexFingerIsPinching();
+        }
+
+        // Joint names that the Interaction SDK's old and new hand skeletons share. For a finger, 1 is its knuckle.
+        static readonly HandJointId[] Knuckles = { HandJointId.HandIndex1, HandJointId.HandMiddle1, HandJointId.HandRing1 };
+        static readonly HandJointId[] Tips = { HandJointId.HandIndexTip, HandJointId.HandMiddleTip, HandJointId.HandRingTip };
+        readonly System.Numerics.Vector3[] _knuckles = new System.Numerics.Vector3[3], _tips = new System.Numerics.Vector3[3];
+
+        /// <summary>
+        /// Where a hand's palm is and which way it faces. Worked out from where the joints are, not
+        /// how they are turned, because that differs between the SDK's hand skeletons.
+        /// </summary>
+        public bool TryGetPalm(bool left, out Palm palm)
+        {
+            palm = default;
+            var hand = left ? _left : _right;
+            if (hand == null || !hand.IsTrackedDataValid) return false;
+            if (!TryGetJoint(hand, HandJointId.HandWristRoot, out var wrist) || !TryGetJoint(hand, HandJointId.HandPinky1, out var little)) return false;
+            for (int i = 0; i < 3; i++)
+                if (!TryGetJoint(hand, Knuckles[i], out _knuckles[i]) || !TryGetJoint(hand, Tips[i], out _tips[i])) return false;
+            return Palm.TryRead(left, wrist, little, _knuckles, _tips, out palm);
+        }
+
+        static bool TryGetJoint(IHand hand, HandJointId id, out System.Numerics.Vector3 at)
+        {
+            bool known = hand.GetJointPose(id, out Pose pose);
+            at = new System.Numerics.Vector3(pose.position.x, pose.position.y, pose.position.z);
+            return known;
         }
 
         public bool TryGetIndexTip(bool left, out Vector3 position)

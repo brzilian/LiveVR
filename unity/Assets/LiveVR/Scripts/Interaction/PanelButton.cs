@@ -39,7 +39,11 @@ namespace LiveVR.Interaction
         void Awake()
         {
             if (Target == null) Target = GetComponent<PokeTarget>();
-            Target.Pressed += () => Clicked?.Invoke();
+            Target.Pressed += () =>
+            {
+                Clicked?.Invoke();
+                ClickSound.Play(); // after, so that a press that changes the click plays the new one
+            };
         }
 
         public PanelButton WithIcon(Mesh mesh, Vector3 offset = default)

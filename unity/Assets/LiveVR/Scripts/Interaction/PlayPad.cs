@@ -11,8 +11,7 @@ namespace LiveVR.Interaction
     [RequireComponent(typeof(PokeTarget))]
     public class PlayPad : MonoBehaviour
     {
-        public const float Size = 0.040f;
-        const float BarW = 0.032f, BarH = 0.0036f, BarFromEdge = 0.0057f; // the bar's middle, from the pad's near edge
+        const float BarH = 0.0036f, BarFromEdge = 0.0057f; // the bar's middle, from the pad's near edge
         const float ArrowSize = 0.005f;
 
         static readonly Color Dark = new Color(0.06f, 0.07f, 0.08f);
@@ -31,24 +30,29 @@ namespace LiveVR.Interaction
             public float Dim;
         }
 
+        /// <summary>Its width and depth, meters.</summary>
+        public float Size { get; private set; }
+        float BarW => Size - 0.008f;
+
         public PokeTarget Target { get; private set; }
         public VelocityDrag Drag { get; private set; }
 
         MeshRenderer _outline, _rim, _bar, _fill, _up, _down;
         TextMeshPro _name, _number;
 
-        public static PlayPad Create(Transform parent, string name, Vector3 at, float thickness)
+        public static PlayPad Create(Transform parent, string name, Vector3 at, float size, float thickness)
         {
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);
             go.transform.localPosition = at;
             var target = go.AddComponent<PokeTarget>();
-            target.size = new Vector2(Size, Size);
+            target.size = new Vector2(size, size);
             target.thickness = thickness;
             target.hoverTint = false; // the rim shows it
             target.lit = 0.7f;        // full color; see PokeTarget.UpdateVisual
             var pad = go.AddComponent<PlayPad>();
             pad.Target = target;
+            pad.Size = size;
             pad.Build();
 
             var drag = new GameObject(name + " velocity");

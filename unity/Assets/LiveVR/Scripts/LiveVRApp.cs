@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using LiveVR.Input;
 using LiveVR.Interaction;
 using LiveVR.Net;
@@ -13,7 +14,7 @@ namespace LiveVR
     ///
     /// It connects to the bridge and the LiveVR Remote Script, and opens the workspace's
     /// panels: the clip launcher, the mixer, the device macros, the pads and the transport bar, and the
-    /// dock that hides them.
+    /// dock that hides them. The palm menu switches between the two workspaces and opens the settings.
     /// Use it instead of SpikeRig (turn the SpikeRig GameObject off, or use another scene):
     /// both open the same network ports.
     /// </summary>
@@ -24,7 +25,7 @@ namespace LiveVR
         public string macAddress = "";
 
         [Header("Workspace")]
-        [Tooltip("Perform locks editing actions and uses large targets. Until the palm menu exists, pick it here.")]
+        [Tooltip("Perform locks editing actions and uses large targets. The app starts in this one; the palm menu switches it.")]
         public WorkspaceKind workspace = WorkspaceKind.Perform;
 
         [Header("Panels")]
@@ -37,6 +38,8 @@ namespace LiveVR
         public bool showTransport = true;
         [Tooltip("The dock: an icon per panel that hides it or brings it back.")]
         public bool showDock = true;
+        [Tooltip("The palm menu: workspaces, Recenter and settings, beside the hand you don't press with.")]
+        public bool showPalmMenu = true;
         [Tooltip("Shrink the mixer to faders and meters while no hand is near it. Untick for the full mixer all the time.")]
         public bool compactMixer = true;
         [Tooltip("Pan sliders on the mixer. The spec keeps pan for Produce; untick to match it.")]
@@ -71,6 +74,12 @@ namespace LiveVR
         PadsPanel _pads;
         TransportPanel _transport;
         DockPanel _dock;
+        PalmMenu _menu;
+        SettingsPanel _settings;
+
+        WorkspaceKind _built;  // the workspace whose panels are up
+        float _swapAt = -1f;   // when the old ones have shrunk away
+        int _padsBuiltFor;     // pad size, mm
 
         public LiveClient Live => _live;
 
@@ -140,6 +149,8 @@ namespace LiveVR
         {
             Application.runInBackground = true;
             Workspace.Current = workspace;
+            AppSettings.Load();
+            Look.SetOpacity(AppSettings.Opacity / 100f);
 
             if (tileMaterial == null)
             {
@@ -163,7 +174,25 @@ namespace LiveVR
             _hands = gameObject.AddComponent<IsdkHandFingertips>();
             _hands.fastMotionMode = fastMotionMode;
             _hands.displayRefreshHz = displayRefreshHz;
+            ClickSound.Attach(gameObject);
+            gameObject.AddComponent<RoomDim>();
 
+            BuildPanels();
+            if (showPalmMenu)
+            {
+                _menu = new GameObject("Palm menu").AddComponent<PalmMenu>();
+                _menu.hands = _hands;
+                _menu.WorkspaceChosen += kind => workspace = kind;
+                _menu.SettingsPressed += ToggleSettings;
+            }
+
+            gameObject.AddComponent<EditorPointer>();
+            Workspace.Changed += OnWorkspaceChanged;
+        }
+
+        void BuildPanels()
+        {
+            _built = workspace;
             if (showClipLauncher) _clips = OpenPanel<ClipLauncherPanel>("Clip launcher");
             if (showMixer)
             {
@@ -181,10 +210,7 @@ namespace LiveVR
 
             if (showPads)
             {
-                _pads = OpenPanel<PadsPanel>("Pads");
-                _pads.bridge = _bridge;
-                // Without the compact mixer the macros are already on that side.
-                _pads.rightOf = _macros != null && _macros.rightOf != null ? _macros : _clips != null ? (GlassPanel)_clips : _mixer;
+                _pads = OpenPads();
             }
 
             if (showTransport) _transport = OpenPanel<TransportPanel>("Transport");
@@ -198,6 +224,7 @@ namespace LiveVR
             {
                 _dock = OpenPanel<DockPanel>("Dock");
                 _dock.belowOf = panel;
+                _dock.explainMenu = showPalmMenu;
                 if (_mixer != null) _dock.Add(_mixer, "Mixer", "Mixer", ShapeMesh.MixerIcon(DockPanel.IconSize));
                 if (_clips != null) _dock.Add(_clips, "ClipLauncher", "Session", ShapeMesh.SessionIcon(DockPanel.IconSize));
                 if (_macros != null) _dock.Add(_macros, "Macros", "Macros", ShapeMesh.MacrosIcon(DockPanel.IconSize));
@@ -216,9 +243,100 @@ namespace LiveVR
                 hud.live = _live;
                 hud.hands = _hands;
             }
+        }
 
-            gameObject.AddComponent<EditorPointer>();
-            Workspace.Changed += OnWorkspaceChanged;
+        PadsPanel OpenPads()
+        {
+            var pads = OpenPanel<PadsPanel>("Pads");
+            pads.bridge = _bridge;
+            // Without the compact mixer the macros are already on that side.
+            pads.rightOf = _macros != null && _macros.rightOf != null ? _macros : _clips != null ? (GlassPanel)_clips : _mixer;
+            _padsBuiltFor = AppSettings.PadSize;
+            return pads;
+        }
+
+        /// <summary>The workspace's panels. The settings aren't among them: they stay open through a switch.</summary>
+        IEnumerable<GlassPanel> Panels()
+        {
+            if (_clips != null) yield return _clips;
+            if (_mixer != null) yield return _mixer;
+            if (_macros != null) yield return _macros;
+            if (_pads != null) yield return _pads;
+            if (_transport != null) yield return _transport;
+            if (_dock != null) yield return _dock;
+        }
+
+        /// <summary>
+        /// Panels size themselves once, when they start. So the old ones shrink away and new ones come
+        /// up, each in this workspace's place. What they show is kept in LiveClient; Live plays on.
+        /// </summary>
+        void UpdateWorkspace()
+        {
+            if (_swapAt < 0f)
+            {
+                if (workspace == _built) return;
+                PanelPlacement.ForgetUndo(); // it was for the other workspace's panels
+                foreach (var p in Panels()) p.ShrinkOut();
+                _swapAt = Time.unscaledTime + GlassPanel.SwapSeconds;
+            }
+            if (Time.unscaledTime < _swapAt) return;
+            _swapAt = -1f;
+            foreach (var p in Panels()) TakeDown(p);
+            _clips = null;
+            _mixer = null;
+            _macros = null;
+            _pads = null;
+            _transport = null;
+            _dock = null;
+            Workspace.Current = workspace;
+            BuildPanels();
+            foreach (var p in Panels()) if (p.Shown) p.GrowIn();
+        }
+
+        /// <summary>Switched off first, so that it lets go of its notes and fingers now and not at the end of the frame.</summary>
+        static void TakeDown(GlassPanel panel)
+        {
+            panel.gameObject.SetActive(false);
+            Destroy(panel.gameObject);
+        }
+
+        /// <summary>Another pad size makes another pads panel. Its left edge stays where it was.</summary>
+        void UpdatePadSize()
+        {
+            if (_pads == null || _swapAt >= 0f || _padsBuiltFor == AppSettings.PadSize) return;
+            var old = _pads;
+            if (old.Placement == null || !old.Placement.IsPlaced) return; // still finding its place
+            PanelPlacement.ForgetUndo();
+            var at = old.Placement.Here;
+            float wider = PadsPanel.FullWidth(AppSettings.PadSize) - PadsPanel.FullWidth(_padsBuiltFor);
+            _pads = OpenPads();
+            if (old.Shown) _pads.OpenAt = new Pose(at.position + at.rotation * new Vector3(wider / 2f, 0, 0), at.rotation);
+            if (_dock != null)
+            {
+                _dock.Replace("Pads", _pads);
+                if (_dock.belowOf == old) _dock.belowOf = _pads;
+            }
+            TakeDown(old);
+        }
+
+        void ToggleSettings(Pose at)
+        {
+            if (_settings != null)
+            {
+                CloseSettings();
+                return;
+            }
+            _settings = OpenPanel<SettingsPanel>("Settings");
+            _settings.OpenAt = at;
+            _settings.Closed += CloseSettings;
+            _settings.GrowIn();
+        }
+
+        void CloseSettings()
+        {
+            if (_settings == null) return;
+            TakeDown(_settings);
+            _settings = null;
         }
 
         T OpenPanel<T>(string title) where T : GlassPanel
@@ -254,8 +372,20 @@ namespace LiveVR
             }
             if (_transport != null) _transport.pressDepth = pressDepthMm / 1000f;
             if (_dock != null) _dock.pressDepth = pressDepthMm / 1000f;
-            // Lets you switch workspace from the Inspector while playing, until the palm menu exists.
-            Workspace.Current = workspace;
+            if (_settings != null)
+            {
+                _settings.pressDepth = pressDepthMm / 1000f;
+                _settings.slowGain = faderSlowGain;
+            }
+            if (_menu != null)
+            {
+                _menu.pressDepth = pressDepthMm / 1000f;
+                _menu.workspace = workspace;
+                _menu.settingsOpen = _settings != null;
+            }
+            Look.SetOpacity(AppSettings.Opacity / 100f);
+            UpdateWorkspace(); // the menu changes the field, and so can you in the Inspector while playing
+            UpdatePadSize();
         }
     }
 }

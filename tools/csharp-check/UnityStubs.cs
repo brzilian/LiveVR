@@ -14,7 +14,7 @@ namespace UnityEngine {
   public class Transform : Component { public Vector3 position, localPosition, localScale; public Quaternion rotation, localRotation; public Vector3 forward, up, right;
     public void SetParent(Transform p, bool w){} public Vector3 InverseTransformPoint(Vector3 p)=>p; public Vector3 TransformPoint(Vector3 p)=>p; public void SetPositionAndRotation(Vector3 p, Quaternion q){} }
   public struct Vector2 { public float x,y; public Vector2(float x,float y){this.x=x;this.y=y;} public static Vector2 zero; public static implicit operator Vector3(Vector2 v)=>new Vector3(v.x,v.y,0); }
-  public struct Vector3 { public float x,y,z; public Vector3(float x,float y,float z){this.x=x;this.y=y;this.z=z;} public static Vector3 up, forward, zero;
+  public struct Vector3 { public float x,y,z; public Vector3(float x,float y,float z){this.x=x;this.y=y;this.z=z;} public static Vector3 up, forward, zero; public static float Angle(Vector3 a, Vector3 b)=>0;
     public static float Distance(Vector3 a, Vector3 b)=>0; public static Vector3 Lerp(Vector3 a, Vector3 b, float t)=>a; public static Vector3 Cross(Vector3 a, Vector3 b)=>a;
     public static Vector3 operator-(Vector3 a)=>a;
     public float sqrMagnitude=>0; public float magnitude=>0; public Vector3 normalized=>this; public void Normalize(){}
@@ -38,7 +38,9 @@ namespace UnityEngine {
   public class MeshFilter : Component { public Mesh sharedMesh; }
   public static class Debug { public static void Log(object o){} public static void LogWarning(object o){} }
   public static class Application { public static bool runInBackground; public static bool isEditor; }
-  public class Camera : Behaviour { public static Camera main; public Ray ScreenPointToRay(Vector3 p)=>default; }
+  public class AudioClip : Object { public static AudioClip Create(string n, int samples, int channels, int rate, bool stream)=>null; public bool SetData(float[] d, int offset)=>true; }
+  public class AudioSource : Behaviour { public bool playOnAwake; public float spatialBlend; public void PlayOneShot(AudioClip c, float volume){} }
+  public class Camera : Behaviour { public static Camera main; public Color backgroundColor; public Ray ScreenPointToRay(Vector3 p)=>default; }
   public struct Ray { public Vector3 GetPoint(float d)=>default; }
   public struct Plane { public Plane(Vector3 n, Vector3 p){} public bool Raycast(Ray r, out float d){d=0;return false;} }
   public struct RaycastHit { public Collider collider; }
@@ -54,7 +56,7 @@ namespace UnityEngine {
   public static class Resources { public static T GetBuiltinResource<T>(string p)=>default; }
   public enum TextAnchor { LowerLeft }
   public class TextMesh : Component { public Font font; public int fontSize; public float characterSize; public TextAnchor anchor; public Color color; public string text; }
-  public enum KeyCode { Alpha1 }
+  public enum KeyCode { Alpha1, M }
   public static class Input { public static bool GetMouseButtonDown(int b)=>false; public static bool GetMouseButtonUp(int b)=>false; public static Vector3 mousePosition; public static bool GetKeyDown(KeyCode k)=>false; public static bool GetKeyUp(KeyCode k)=>false; }
   public class TooltipAttribute : Attribute { public TooltipAttribute(string s){} }
   public class HideInInspector : Attribute {}
@@ -65,7 +67,7 @@ namespace UnityEngine {
 }
 namespace Oculus.Interaction.Input {
   public enum Handedness { Left, Right }
-  public enum HandJointId { HandIndexTip }
+  public enum HandJointId { HandWristRoot, HandIndex1, HandIndexTip, HandMiddle1, HandMiddleTip, HandRing1, HandRingTip, HandPinky1 }
   public interface IHand { Handedness Handedness {get;} bool IsTrackedDataValid {get;} bool GetJointPose(HandJointId id, out UnityEngine.Pose pose); bool GetIndexFingerIsPinching(); }
   public class Hand : UnityEngine.MonoBehaviour, IHand { public Handedness Handedness=>0; public bool IsTrackedDataValid=>false; public bool GetJointPose(HandJointId id, out UnityEngine.Pose p){p=default;return false;} public bool GetIndexFingerIsPinching()=>false; }
 }
