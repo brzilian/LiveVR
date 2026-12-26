@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 
@@ -14,8 +15,8 @@ namespace LiveVR.UI
     {
         /// <summary>The app's own color: hover, focus, selection, beat. Never a clip state.</summary>
         public static readonly Color Cyan = new Color32(0x8F, 0xE3, 0xE8, 0xFF);
-        /// <summary>Panel glass, #101114 at 75%.</summary>
-        public static readonly Color Glass = new Color(0x10 / 255f, 0x11 / 255f, 0x14 / 255f, 0.75f);
+        /// <summary>Panel glass, #101114. 75% unless the settings say otherwise.</summary>
+        public static Color Glass { get; private set; } = new Color(0x10 / 255f, 0x11 / 255f, 0x14 / 255f, 0.75f);
         public static readonly Color Edge = new Color(0.62f, 0.65f, 0.70f);
         public static readonly Color Text = new Color(0.92f, 0.94f, 0.95f);
         public static readonly Color TextDim = new Color(0.58f, 0.61f, 0.66f);
@@ -30,6 +31,23 @@ namespace LiveVR.UI
         public static Material GlassMaterial;
 
         static MaterialPropertyBlock _props;
+        static readonly List<Renderer> _glass = new List<Renderer>();
+
+        /// <summary>Gives a panel's slab, or the like, the color of the glass, now and when its opacity changes.</summary>
+        public static void MakeGlass(Renderer r)
+        {
+            _glass.RemoveAll(g => g == null); // panels are rebuilt now and then
+            _glass.Add(r);
+            SetColor(r, Glass);
+        }
+
+        /// <summary>How much the glass hides of the room, 0..1. Changes every panel at once.</summary>
+        public static void SetOpacity(float opacity)
+        {
+            if (Glass.a == opacity) return;
+            Glass = new Color(Glass.r, Glass.g, Glass.b, opacity);
+            foreach (var r in _glass) if (r != null) SetColor(r, Glass);
+        }
 
         public static void SetColor(Renderer r, Color c)
         {

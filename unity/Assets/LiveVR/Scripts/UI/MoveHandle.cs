@@ -93,9 +93,9 @@ namespace LiveVR.UI
                 _grips[h] = grip;
             }
 
-            _hint = Hint("Pinch and move", 0.060f);
+            _hint = Hint(transform, "Pinch and move", 0.060f, out _);
             _hint.transform.localPosition = new Vector3(0, 0, -0.019f);
-            _turnHint = Hint("Other hand here to turn", 0.084f);
+            _turnHint = Hint(transform, "Other hand here to turn", 0.084f, out _);
         }
 
         void OnDestroy()
@@ -105,13 +105,15 @@ namespace LiveVR.UI
             Destroy(_barMesh);
         }
 
-        GameObject Hint(string words, float width)
+        /// <summary>A line of words on a small piece of glass.</summary>
+        public static GameObject Hint(Transform parent, string words, float width, out TextMeshPro text)
         {
             var hint = new GameObject("Hint");
-            hint.transform.SetParent(transform, false);
+            hint.transform.SetParent(parent, false);
             Glass(hint.transform, ShapeMesh.Pill(width, 0.011f));
-            Look.Label(hint.transform, "Words", Vector3.zero, new Vector2(width - 0.004f, 0.010f), 0.004f,
-                TextAlignmentOptions.Center, Look.Text).text = words;
+            text = Look.Label(hint.transform, "Words", Vector3.zero, new Vector2(width - 0.004f, 0.010f), 0.004f,
+                TextAlignmentOptions.Center, Look.Text);
+            text.text = words;
             hint.SetActive(false);
             return hint;
         }
@@ -119,7 +121,8 @@ namespace LiveVR.UI
         static void Glass(Transform parent, Mesh shape)
         {
             bool glass = Look.GlassMaterial != null;
-            Look.Shape(parent, "Glass", shape, glass ? Look.Glass : Backing, 0f, Look.GlassMaterial);
+            var r = Look.Shape(parent, "Glass", shape, Backing, 0f, Look.GlassMaterial);
+            if (glass) Look.MakeGlass(r);
         }
 
         void SetLength(float width)

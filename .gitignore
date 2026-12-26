@@ -20,6 +20,8 @@ tools/pads-check/obj/
 tools/transport-check/bin/
 tools/reconnect-check/bin/
 tools/transport-check/obj/
+tools/palm-check/bin/
+tools/palm-check/obj/
 tools/reconnect-check/obj/
 tools/carry-check/bin/
 tools/carry-check/obj/

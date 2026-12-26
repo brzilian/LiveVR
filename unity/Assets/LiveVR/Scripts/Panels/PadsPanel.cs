@@ -10,7 +10,7 @@ using UnityEngine;
 namespace LiveVR.Panels
 {
     /// <summary>
-    /// The drum and note pads, 40 mm each.
+    /// The drum and note pads: 36, 40 or 46 mm each, as the settings say.
     ///
     ///   Pads  Perform              Live 120.0 BPM
     ///   [Drum] [Note]  [&lt;] [&gt;] * Drums 808 Kit                 [C Minor]
@@ -36,11 +36,20 @@ namespace LiveVR.Panels
 
         const int Drum = LiveClient.PadsDrum, Note = LiveClient.PadsNote;
         const int Rows = 4, Columns = 8, DrumColumns = 4, Count = Rows * Columns, ScalesPerPage = 10;
-        const int AccentVelocity = 127, DefaultVelocity = 100;
+        const int AccentVelocity = 127;
         const int MinNoteOctave = -1, MaxNoteOctave = 6;
         const float Mm = 0.001f;
-        const float PadX = 90f, PadY = 62f, PadPitch = 52f; // mm, the first pad's far left corner
-        const float NoteWidth = 508f, DrumWidth = 300f; // mm
+        const float PadX = 90f, PadY = 62f, PadGap = 12f; // mm; X and Y are the first pad's far left corner
+        // The rest of the panel is laid out around the pads, mm.
+        float _padSize = AppSettings.DefaultPadSize;
+        float PadPitch => _padSize + PadGap;
+        float NoteWidth => WidthOf(Columns);
+        float DrumWidth => WidthOf(DrumColumns);
+        float WidthOf(int columns) => WidthOf(columns, _padSize);
+        static float WidthOf(int columns, float padSize) => PadX + columns * (padSize + PadGap) - PadGap + 14f;
+        /// <summary>The panel's width in Note mode with pads of this size, meters. Its place is the middle of that, in Drum mode too.</summary>
+        public static float FullWidth(int padSizeMm) => WidthOf(Columns, padSizeMm) * Mm;
+        float PadsDepth => Rows * PadPitch - PadGap;
         const float LabelShare = 0.7f; // cap height of a font size, as on the design
 
         static readonly Color Amber = new Color(1f, 0.70f, 0.24f);
@@ -72,7 +81,8 @@ namespace LiveVR.Panels
         MeshRenderer _armDot;
 
         // Remembered between runs.
-        int _mode, _root, _scale = 1, _interval = PadLayout.MaxInterval, _noteOctave = 3, _noteVelocity = DefaultVelocity;
+        int _mode, _root, _scale = 1, _interval = PadLayout.MaxInterval, _noteOctave = 3;
+        int _noteVelocity; // 0: not set, so the velocity from the settings counts. The same for each drum
         readonly int[] _velocities = new int[LiveClient.DrumBank];
         bool _chromatic, _followLive;
         readonly Dictionary<string, int> _saved = new Dictionary<string, int>();
@@ -89,15 +99,16 @@ namespace LiveVR.Panels
         void Start()
         {
             S = Workspace.For(workspace);
+            _padSize = AppSettings.PadSize;
             Width = NoteWidth * Mm;
-            Depth = 280f * Mm;
+            Depth = (PadY + PadsDepth + 22f) * Mm;
             BuildChrome("Pads", -Width / 2f + Pad, Depth / 2f - TopPad);
 
             _mode = Load("Mode", Drum) == Note ? Note : Drum;
             _root = Mathf.Clamp(Load("Root", 0), 0, 11);
             _scale = Mathf.Clamp(Load("Scale", 1), 0, PadLayout.Scales.Count - 1);
             _interval = Mathf.Clamp(Load("Interval", PadLayout.MaxInterval), PadLayout.MinInterval, PadLayout.MaxInterval);
-            _noteVelocity = Mathf.Clamp(Load("Velocity", DefaultVelocity), 1, 127);
+            _noteVelocity = Mathf.Clamp(Load("Velocity", 0), 0, 127);
             _chromatic = Load("Chromatic", 0) == 1;
             _followLive = Load("FollowLive", 0) == 1;
             _played = Load("Played", 0) == 1;
@@ -106,7 +117,7 @@ namespace LiveVR.Panels
             BuildSide();
             BuildPads();
             BuildPicker();
-            _hint = Text(transform, "Hint", PadX, 262f, 404f, 11f, 5.6f, TextAlignmentOptions.Center, Look.TextDim);
+            _hint = Text(transform, "Hint", PadX, HintY, NoteWidth - PadX - 14f, 11f, 5.6f, TextAlignmentOptions.Center, Look.TextDim);
             FitToMode();
             Targets = _targets.ToArray();
             AddPlacement("Pads");
@@ -141,6 +152,8 @@ namespace LiveVR.Panels
             return key;
         }
 
+        float HintY => PadY + PadsDepth + 4f;
+
         void BuildHeader()
         {
             _drum = Button(transform, "Drum pads", 14f, 28f, 40f, 18f, "Drum", 5.8f, () => SetMode(Drum));
@@ -150,7 +163,7 @@ namespace LiveVR.Panels
             _armDot = Look.Shape(transform, "Armed", ShapeMesh.Disc(0.002f), Look.Record);
             _armDot.transform.localPosition = At(190f, 35f, 4f, 4f, GlassTop + 0.0004f);
             _track = Text(transform, "Track", 198f, 28f, 88f, 18f, 6.6f, TextAlignmentOptions.Left, Look.Text);
-            _key = Button(transform, "Key and scale", 394f, 28f, 100f, 18f, "", 6.2f, () => ShowPicker(!_picking));
+            _key = Button(transform, "Key and scale", NoteWidth - 114f, 28f, 100f, 18f, "", 6.2f, () => ShowPicker(!_picking));
         }
 
         void BuildSide()
@@ -168,13 +181,13 @@ namespace LiveVR.Panels
             });
             _up = UpDown("Up", 2, 1);
             _down = UpDown("Down", 3, -1);
-            // In the 12 mm between the two, which show what it means.
-            _range = Text(transform, "Range", 10f, RowY(1) + 40f, 64f, 12f, 5.4f, TextAlignmentOptions.Center, Look.TextDim);
+            // In the gap between the two, which show what it means.
+            _range = Text(transform, "Range", 10f, RowY(1) + _padSize, 64f, PadGap, 5.4f, TextAlignmentOptions.Center, Look.TextDim);
         }
 
         Key TwoLines(string label, int fromTop, System.Action press)
         {
-            var key = Button(transform, label, 14f, PadY + fromTop * PadPitch, 56f, 40f, null, 0f, press);
+            var key = Button(transform, label, 14f, PadY + fromTop * PadPitch, 56f, _padSize, null, 0f, press);
             key.Button.WithLabel(7.4f * LabelShare * Mm, new Vector3(0, 0, 0.0055f));
             key.Button.Text.text = label;
             key.Second = Look.Label(key.Button.Target.Face, "Setting", new Vector3(0, 0, -0.0065f), new Vector2(0.052f, 0.012f),
@@ -184,7 +197,7 @@ namespace LiveVR.Panels
 
         Key UpDown(string label, int fromTop, int step)
         {
-            var key = Button(transform, label, 14f, PadY + fromTop * PadPitch, 56f, 40f, null, 0f, () =>
+            var key = Button(transform, label, 14f, PadY + fromTop * PadPitch, 56f, _padSize, null, 0f, () =>
             {
                 if (_mode == Drum) MoveBank(step);
                 else MoveOctave(step);
@@ -195,7 +208,7 @@ namespace LiveVR.Panels
         }
 
         /// <summary>Rows count from the bottom, as the pads do.</summary>
-        static float RowY(int row) => PadY + (Rows - 1 - row) * PadPitch;
+        float RowY(int row) => PadY + (Rows - 1 - row) * PadPitch;
 
         void BuildPads()
         {
@@ -203,7 +216,7 @@ namespace LiveVR.Panels
             for (int i = 0; i < Count; i++)
             {
                 int pad = i;
-                var p = PlayPad.Create(transform, $"Pad {i}", At(PadX + i % Columns * PadPitch, RowY(i / Columns), 40f, 40f), TileThickness);
+                var p = PlayPad.Create(transform, $"Pad {i}", At(PadX + i % Columns * PadPitch, RowY(i / Columns), _padSize, _padSize), _padSize * Mm, TileThickness);
                 p.Target.Pressed += () => Press(pad);
                 p.Target.Released += () => Off(pad);
                 p.Drag.Changed += v => SetVelocity(pad, Round(v));
@@ -220,24 +233,36 @@ namespace LiveVR.Panels
             return t;
         }
 
+        // The key picker is designed for 40 mm pads, whose place it takes. It stretches along with them.
+        float PickScaleX => (NoteWidth - PadX - 14f) / 404f;
+        float PickScaleY => PadsDepth / 196f;
+        float PickX(float x) => PadX + (x - PadX) * PickScaleX;
+        float PickY(float y) => PadY + (y - PadY) * PickScaleY;
+
+        Key PickerButton(string name, float x, float y, float w, float h, string label, float size, System.Action press) =>
+            Button(_picker, name, PickX(x), PickY(y), w * PickScaleX, h * PickScaleY, label, size, press);
+
+        Key PickerArrow(string name, float x, float y, float side, int step) =>
+            Arrow(_picker, name, PickX(x), PickY(y), side * PickScaleX, side * PickScaleY, new Vector2(step, 0), () => TurnScales(step));
+
         void BuildPicker()
         {
             _picker = Group("Key picker");
             const float h = 26f;
             Title("Layout", PadX, 51f);
-            _inKey = Button(_picker, "In key", 90f, 62f, 48f, h, "In key", 6.2f, () => SetChromatic(false));
-            _chromaticKey = Button(_picker, "Chromatic", 148f, 62f, 56f, h, "Chromatic", 6.2f, () => SetChromatic(true));
+            _inKey = PickerButton( "In key", 90f, 62f, 48f, h, "In key", 6.2f, () => SetChromatic(false));
+            _chromaticKey = PickerButton( "Chromatic", 148f, 62f, 56f, h, "Chromatic", 6.2f, () => SetChromatic(true));
             Title("Grid interval", 218f, 51f);
             for (int i = 0; i < _intervals.Length; i++)
             {
                 int interval = PadLayout.MinInterval + i;
-                _intervals[i] = Button(_picker, "Grid interval " + interval, 218f + i * 34f, 62f, h, h, interval.ToString(CultureInfo.InvariantCulture), 7f, () =>
+                _intervals[i] = PickerButton( "Grid interval " + interval, 218f + i * 34f, 62f, h, h, interval.ToString(CultureInfo.InvariantCulture), 7f, () =>
                 {
                     _interval = interval;
                     Save("Interval", interval);
                 });
             }
-            _follow = Button(_picker, "Follow Live's scale", 424f, 62f, 70f, h, "Follow Live", 6.2f, () =>
+            _follow = PickerButton( "Follow Live's scale", 424f, 62f, 70f, h, "Follow Live", 6.2f, () =>
             {
                 _followLive = !_followLive;
                 Save("FollowLive", _followLive ? 1 : 0);
@@ -247,24 +272,24 @@ namespace LiveVR.Panels
             for (int i = 0; i < _roots.Length; i++)
             {
                 int root = i;
-                _roots[i] = Button(_picker, "Root " + PadLayout.RootName(i), PadX + i * 34.36f, 108f, h, h, PadLayout.RootName(i), 7f, () => PickKey(root, ShownScale()));
+                _roots[i] = PickerButton( "Root " + PadLayout.RootName(i), PadX + i * 34.36f, 108f, h, h, PadLayout.RootName(i), 7f, () => PickKey(root, ShownScale()));
             }
             Title("Scale", PadX, 144f);
             for (int i = 0; i < _scaleKeys.Length; i++)
             {
                 int slot = i;
-                _scaleKeys[i] = Button(_picker, "Scale " + i, PadX + i % 5 * 82.8f, 155f + i / 5 * 36f, 72.8f, h, "", 5.8f,
+                _scaleKeys[i] = PickerButton( "Scale " + i, PadX + i % 5 * 82.8f, 155f + i / 5 * 36f, 72.8f, h, "", 5.8f,
                     () => PickKey(_music.Root, _scalePage * ScalesPerPage + slot));
             }
-            _scalesBack = Arrow(_picker, "Previous scales", 90f, 232f, h, h, new Vector2(-1, 0), () => TurnScales(-1));
-            _scalesOn = Arrow(_picker, "More scales", 126f, 232f, h, h, new Vector2(1, 0), () => TurnScales(1));
-            _scalePageLabel = Text(_picker, "Scale page", 162f, 232f, 60f, h, 5.6f, TextAlignmentOptions.Left, Look.TextDim);
-            _done = Button(_picker, "Close the key picker", 424f, 232f, 70f, h, "Done", 6.6f, () => ShowPicker(false));
+            _scalesBack = PickerArrow("Previous scales", 90f, 232f, h, -1);
+            _scalesOn = PickerArrow("More scales", 126f, 232f, h, 1);
+            _scalePageLabel = Text(_picker, "Scale page", PickX(162f), PickY(232f), 60f, h * PickScaleY, 5.6f, TextAlignmentOptions.Left, Look.TextDim);
+            _done = PickerButton( "Close the key picker", 424f, 232f, 70f, h, "Done", 6.6f, () => ShowPicker(false));
             _picker.gameObject.SetActive(false);
         }
 
         void Title(string words, float x, float y) =>
-            Text(_picker, words, x, y, 100f, 9f, 5.6f, TextAlignmentOptions.Left, Look.TextDim).text = words;
+            Text(_picker, words, PickX(x), PickY(y), 100f, 9f, 5.6f, TextAlignmentOptions.Left, Look.TextDim).text = words;
 
         // -- What the buttons do ---------------------------------------------
 
@@ -284,8 +309,8 @@ namespace LiveVR.Panels
             float width = _mode == Drum ? DrumWidth : NoteWidth;
             SetTrim((NoteWidth - width) * Mm);
             // The track's names end before the panel does, or before the key button.
-            Resize(_track, 198f, 28f, _mode == Drum ? 88f : 186f, 18f);
-            Resize(_hint, PadX, 262f, width - PadX - 14f, 11f);
+            Resize(_track, 198f, 28f, width - (_mode == Drum ? 212f : 322f), 18f);
+            Resize(_hint, PadX, HintY, width - PadX - 14f, 11f);
             ShowPads();
         }
 
@@ -440,13 +465,18 @@ namespace LiveVR.Panels
         /// <summary>Remembers the velocity just set and plays the pad once with it.</summary>
         void TryOut(int pad)
         {
-            if (_mode == Note) Save("Velocity", _noteVelocity);
-            else if (_bank != null) Save(VelocityKey(DrumPlace(pad)), _velocities[DrumPlace(pad)]);
+            // Pressed but not dragged, a pad that follows the settings goes on doing so.
+            if (_mode == Note) { if (_noteVelocity > 0) Save("Velocity", _noteVelocity); }
+            else if (_bank != null && _velocities[DrumPlace(pad)] > 0) Save(VelocityKey(DrumPlace(pad)), _velocities[DrumPlace(pad)]);
             if (_setVelocity && Still && live.Connected && TryGetNote(pad, out int note)) On(pad, note, Time.unscaledTime + 0.22f);
         }
 
         /// <summary>Each drum has its velocity; in Note mode there is one for all.</summary>
-        int VelocityOf(int pad) => _mode == Note ? _noteVelocity : _velocities[DrumPlace(pad)];
+        int VelocityOf(int pad)
+        {
+            int set = _mode == Note ? _noteVelocity : _velocities[DrumPlace(pad)];
+            return set > 0 ? set : AppSettings.PadVelocity;
+        }
 
         void SetVelocity(int pad, int velocity)
         {
@@ -534,7 +564,7 @@ namespace LiveVR.Panels
         void ShowBank(int bank)
         {
             _bank = bank;
-            for (int i = 0; i < _velocities.Length; i++) _velocities[i] = Mathf.Clamp(Load(VelocityKey(i), DefaultVelocity), 1, 127);
+            for (int i = 0; i < _velocities.Length; i++) _velocities[i] = Mathf.Clamp(Load(VelocityKey(i), 0), 0, 127);
         }
 
         void EndTryOuts()

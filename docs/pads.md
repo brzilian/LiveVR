@@ -1,6 +1,6 @@
 # Drum and note pads (Phase 1)
 
-One panel with 40 mm pads, 12 mm between them. **Drum** plays a Drum Rack on 16 pads,
+One panel with 40 mm pads (36 or 46 mm if you choose so in the [settings](palm-menu.md)), 12 mm between them. **Drum** plays a Drum Rack on 16 pads,
 **Note** plays any other instrument on 32 (8 across and 4 up).
 
 ```
@@ -24,7 +24,7 @@ One panel with 40 mm pads, 12 mm between them. **Drum** plays a Drum Rack on 16 
 | Key button | In Note mode: root, scale (all of Live's), **In key** or **Chromatic**, and **Follow Live**, which uses the scale set in Live. |
 | Grid interval | In the key panel, with **In key**: 3 to 8. It is how many notes up the scale each row starts from the row below. At 4 the second row starts on the 5th note. At 8, the default, no note appears twice. At 3 each row starts a fourth up, as on Push. |
 | Chromatic | Each row starts 5 semitones above the row below. |
-| Velocity | Press it, then press a pad and drag **up or down**. Lifting plays the pad once. Each drum has its own velocity; all notes share one. Press **Velocity** again to play. |
+| Velocity | Press it, then press a pad and drag **up or down**. Lifting plays the pad once. Each drum has its own velocity; all notes share one. Until you set one, the velocity from the [settings](palm-menu.md) counts, 100 at first. Press **Velocity** again to play. |
 | Accent | Every pad plays at 127. |
 | Octave | Moves the notes up or down in Note mode. Each track remembers its octave. |
 | Following Live | A kit loaded onto a track without one shows within a second, unless the pads already play another Drum Rack. After opening another set, the pads follow within a few seconds. |

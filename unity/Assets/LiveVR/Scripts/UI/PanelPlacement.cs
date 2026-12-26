@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using LiveVR.Input;
@@ -14,8 +15,9 @@ namespace LiveVR.UI
     /// keeps facing you. Pinch the handle with the other hand too and the two hands turn it left or
     /// right (see <see cref="PanelCarry"/>). Let go and its place is saved for this workspace. On
     /// the next launch it comes back to the same place.
-    /// Hold a pinch with the left hand for 1.5 s anywhere else to bring the panel back in
-    /// front of you (Recenter), e.g. after the headset's floor or boundary was reset.
+    /// Recenter brings every panel back in front of you, e.g. after the headset's floor or boundary
+    /// was reset. The palm menu does it, and so does a pinch held for 1.5 s, away from the panels,
+    /// with the hand that holds that menu. For a few seconds it can be undone.
     ///
     /// Places are saved in the headset's tracking space (PlayerPrefs). That holds while the
     /// Quest keeps the same boundary; spatial anchors (SPA-3) can replace it later.
@@ -62,7 +64,7 @@ namespace LiveVR.UI
         [Tooltip("The panel's width (x) and depth (y), meters, so neighbors don't overlap.")]
         public Vector2 size = new Vector2(0.43f, 0.3f);
 
-        [Tooltip("Hold a left-hand pinch this long (not on the move handle) to recenter. 0 turns it off.")]
+        [Tooltip("Hold a pinch with the palm menu's hand this long (not on a move handle) to recenter. 0 turns it off.")]
         public float recenterPinchSeconds = 1.5f;
 
         public bool IsGrabbed => _holding[0] || _holding[1];
@@ -71,23 +73,44 @@ namespace LiveVR.UI
         /// <summary>It has found its place, saved or new.</summary>
         public bool IsPlaced => _placed;
 
-        static float _recenteredAt = -1f; // the last time the panels were recentered
-        static Pose _recenteredHead;      // and where the head was then
-        float _offSince = -1f;            // since when this one hasn't been listening
+        /// <summary>Off: it opens where it is put and forgets that place; Recenter leaves it alone.</summary>
+        [HideInInspector] public bool remembered = true;
+
+        public const float UndoSeconds = 8f;
+        static readonly List<PanelPlacement> _all = new List<PanelPlacement>(); // hidden ones too
+        static float _recenteredAt = -UndoSeconds; // the last time the panels were recentered
+        Pose? _before; // where this one was then
+        Pose? _owed;   // hidden in the dock when it was sent somewhere: it goes there when it comes back
+        Pose _home;    // its place while it is hidden, or on its way into or out of the dock
+
+        /// <summary>The palm menu is open. A pinch with a palm turned to you is the Quest's own gesture, not a recenter.</summary>
+        public static bool PinchBlocked;
+        static float _pinchStart = -1f;
+        static int _pinchFrame = -1;
 
         readonly bool[] _holding = new bool[2]; // 0 left, 1 right
         readonly PanelCarry _carry = new PanelCarry();
         bool _regrip;                     // a hand took hold or let go: carry on from where the panel is now
         Vector3 _grabbedFrom;             // where the panel was when the first hand took hold
         readonly bool[] _wasPinching = new bool[2];
-        float _recenterStart = -1f;
         bool _placed;
+        int _bornFrame;
+        string _workspace; // the one it was made for; another may be current by the time it saves
 
         PanelPlacement Neighbor => leftOf != null ? leftOf : rightOf;
         /// <summary>Which way round the user this panel lies from its neighbor: -1 left, 1 right.</summary>
         float Side => leftOf != null ? -1f : 1f;
 
-        string Key => $"LiveVR.Panel.{panelId}.{Workspace.Id}";
+        string Key => $"LiveVR.Panel.{panelId}.{_workspace}";
+
+        void Awake()
+        {
+            _workspace = Workspace.Id;
+            _bornFrame = Time.frameCount;
+            _all.Add(this);
+        }
+
+        void OnDestroy() => _all.Remove(this);
 
         void Update()
         {
@@ -97,6 +120,7 @@ namespace LiveVR.UI
             if (!_placed)
             {
                 if (Time.timeSinceLevelLoad < 1f) return; // let tracking settle
+                if (Time.frameCount < _bornFrame + 2) return; // let the panels tell each other who stands where
                 if (!Restore(head))
                 {
                     if (attachTo != null)
@@ -123,11 +147,11 @@ namespace LiveVR.UI
                     hands.TryGetIndexTip(left, out var tip) && handle.CanGrab(tip))
                 {
                     if (!IsGrabbed) _grabbedFrom = transform.position;
+                    _before = null; // moved by hand since the recenter: an undo leaves it here
                     _holding[h] = true;
                     _regrip = true;
                     // Also keeps a second hand on the handle from counting as the recenter pinch.
                     Fingertips.Capture(h, this);
-                    _recenterStart = -1f;
                 }
                 if (_holding[h] && !pinching)
                 {
@@ -137,28 +161,80 @@ namespace LiveVR.UI
                     Fingertips.ReleaseCapture(h, this);
                     if (IsGrabbed) continue; // the other hand carries on
                     if (Vector3.Distance(transform.position, _grabbedFrom) > 0.02f) MoveHandle.MarkLearned();
-                    Save();
+                    Save(new Pose(transform.position, transform.rotation));
                 }
             }
             if (IsGrabbed) Carry(head);
+            WatchPinch(hands, head, recenterPinchSeconds);
+        }
 
-            // Recenter: a long left pinch that didn't grab anything. A finger on a fader or on
-            // another panel's handle can look like a pinch; that one doesn't count.
-            if (recenterPinchSeconds > 0f && !IsGrabbed && hands.IsPinching(left: true) &&
-                !Fingertips.IsCapturedByOther(0, this))
+        /// <summary>
+        /// A long pinch that doesn't hold anything recenters. A finger on a fader or on a panel's
+        /// handle can look like a pinch; that one doesn't count.
+        /// </summary>
+        static void WatchPinch(IsdkHandFingertips hands, Transform head, float seconds)
+        {
+            if (_pinchFrame == Time.frameCount) return; // once for all panels
+            _pinchFrame = Time.frameCount;
+            bool left = AppSettings.MenuOnLeft;
+            if (!hands.IsPinching(left)) _pinchStart = -1f;
+            else if (seconds <= 0f || PinchBlocked || Fingertips.IsCapturedByOther(left ? 0 : 1, null))
+                _pinchStart = float.MaxValue; // this pinch is doing something else; wait for the next one
+            else if (_pinchStart < 0f) _pinchStart = Time.unscaledTime;
+            else if (Time.unscaledTime - _pinchStart >= seconds)
             {
-                if (_recenterStart < 0f) _recenterStart = Time.unscaledTime;
-                if (Time.unscaledTime - _recenterStart >= recenterPinchSeconds)
-                {
-                    PlaceInFront(head);
-                    Save();
-                    _recenteredHead = new Pose(head.position, head.rotation);
-                    _recenteredAt = Time.unscaledTime;
-                    _recenterStart = float.MaxValue; // once per pinch
-                }
+                Recenter(head);
+                _pinchStart = float.MaxValue; // once per pinch
             }
-            else if (!hands.IsPinching(left: true)) _recenterStart = -1f;
-            else _recenterStart = float.MaxValue; // this pinch is doing something else; wait for the next one
+        }
+
+        /// <summary>Puts the standard layout in front of the user. A panel in the hand stays there.</summary>
+        public static void Recenter(Transform head)
+        {
+            var from = new Pose(head.position, head.rotation);
+            foreach (var p in _all)
+            {
+                p._before = null;
+                if (!p._placed || !p.remembered || p.IsGrabbed) continue;
+                p._before = p.Here;
+                p.GoTo(p.FrontPose(from));
+            }
+            _recenteredAt = Time.unscaledTime;
+        }
+
+        /// <summary>The last recenter was a moment ago and its panels are still here.</summary>
+        public static bool CanUndo => Time.unscaledTime - _recenteredAt < UndoSeconds;
+
+        /// <summary>Puts the panels back where they were before the recenter.</summary>
+        public static void Undo()
+        {
+            foreach (var p in _all)
+                if (p._before != null) p.GoTo(p._before.Value);
+            ForgetUndo();
+        }
+
+        public static void ForgetUndo()
+        {
+            foreach (var p in _all) p._before = null;
+            _recenteredAt = -UndoSeconds;
+        }
+
+        /// <summary>Its place, also while it is hidden in the dock.</summary>
+        public Pose Here => _owed ?? (isActiveAndEnabled ? new Pose(transform.position, transform.rotation) : _home);
+
+        void GoTo(Pose to)
+        {
+            if (isActiveAndEnabled) Place(to);
+            else _owed = to; // the dock is moving it, or it is hidden
+            Save(to);
+        }
+
+        /// <summary>Opens the panel here instead of looking for its place.</summary>
+        public void PutAt(Pose at)
+        {
+            Place(at);
+            _placed = true;
+            Save(at);
         }
 
         /// <summary>Moves the panel with the one or two hands that hold it.</summary>
@@ -201,7 +277,7 @@ namespace LiveVR.UI
 
         static System.Numerics.Vector3 Num(Vector3 v) => new System.Numerics.Vector3(v.x, v.y, v.z);
 
-        public void PlaceInFront(Transform head) => Place(FrontPose(new Pose(head.position, head.rotation)));
+        void PlaceInFront(Transform head) => Place(FrontPose(new Pose(head.position, head.rotation)));
 
         void Place(Pose at) => transform.SetPositionAndRotation(at.position, at.rotation);
 
@@ -244,16 +320,15 @@ namespace LiveVR.UI
 
         void OnEnable()
         {
-            // Hidden in the dock during a recenter: its old place may be anywhere by now.
-            // Take the place it would have had then, among the others.
-            if (!_placed || _recenteredAt <= _offSince) return;
-            Place(FrontPose(_recenteredHead));
-            Save();
+            // Hidden in the dock during a recenter: take the place it was given then, among the others.
+            if (_owed == null) return;
+            Place(_owed.Value);
+            _owed = null;
         }
 
         void OnDisable()
         {
-            _offSince = Time.unscaledTime;
+            _home = new Pose(transform.position, transform.rotation);
             for (int h = 0; h < 2; h++)
             {
                 if (_holding[h]) Fingertips.ReleaseCapture(h, this);
@@ -261,10 +336,11 @@ namespace LiveVR.UI
             }
         }
 
-        void Save()
+        void Save(Pose at)
         {
-            var p = transform.position;
-            var r = transform.rotation;
+            if (!remembered) return;
+            var p = at.position;
+            var r = at.rotation;
             PlayerPrefs.SetString(Key, string.Join(",", new[] { p.x, p.y, p.z, r.x, r.y, r.z, r.w }
                 .Select(v => v.ToString("R", CultureInfo.InvariantCulture))));
             PlayerPrefs.Save();

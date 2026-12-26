@@ -315,6 +315,36 @@ namespace LiveVR.UI
             i.Line(X(14f), 20f, X(9f), 20f, line);
         });
 
+        /// <summary>The corners of a frame around a dot: bring everything back to the middle.</summary>
+        public static Mesh RecenterIcon(float size) => Drawn("Recenter icon", size, 0f, i =>
+        {
+            for (int k = 0; k < 4; k++)
+            {
+                float sx = k % 2 == 0 ? -1f : 1f, sy = k < 2 ? -1f : 1f;
+                i.Line(12f + 9f * sx, 12f + 4f * sy, 12f + 9f * sx, 12f + 9f * sy, 2f);
+                i.Line(12f + 4f * sx, 12f + 9f * sy, 12f + 9f * sx, 12f + 9f * sy, 2f);
+            }
+            i.Dot(12f, 12f, 2.6f);
+        });
+
+        /// <summary>Two sliders.</summary>
+        public static Mesh SettingsIcon(float size) => Drawn("Settings icon", size, 0f, i =>
+        {
+            i.Line(3f, 7f, 12f, 7f, 2f);
+            i.Line(18f, 7f, 21f, 7f, 2f);
+            i.Line(3f, 17f, 6f, 17f, 2f);
+            i.Line(12f, 17f, 21f, 17f, 2f);
+            i.Arc(15f, 7f, 2.8f, 0f, 360f, 2f);
+            i.Arc(9f, 17f, 2.8f, 0f, 360f, 2f);
+        });
+
+        /// <summary>A cross: close this.</summary>
+        public static Mesh CloseIcon(float size) => Drawn("Close icon", size, 0f, i =>
+        {
+            i.Line(5f, 5f, 19f, 19f, 2.8f);
+            i.Line(19f, 5f, 5f, 19f, 2.8f);
+        });
+
         /// <summary>An open arrowhead, up or down.</summary>
         public static Mesh ChevronIcon(float size, bool up) => Drawn(up ? "Up icon" : "Down icon", size, 0f, i =>
         {
