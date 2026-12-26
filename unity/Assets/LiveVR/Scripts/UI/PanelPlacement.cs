@@ -35,6 +35,12 @@ namespace LiveVR.UI
         [Tooltip("How far the far edge tips up toward you, degrees. 0 = flat like a table, 90 = upright.")]
         public float tiltDegrees = 40f;
 
+        /// <summary>
+        /// For a panel that opens at another height: how far below the eyes, and its tilt there.
+        /// The two settings above still say how it tilts once it is moved. Set it before the first Update.
+        /// </summary>
+        public (float below, float tilt)? OpensAt;
+
         [Header("Tilt while it is moved")]
         [Tooltip("How far the panel leans forward, face down toward you, when its middle is Above Eyes or higher, degrees. " +
                  "At eye level it is upright; at Below Eyes or lower it has the tilt of the first placement.")]
@@ -210,8 +216,8 @@ namespace LiveVR.UI
             if (flat.sqrMagnitude < 1e-4f) flat = Vector3.forward;
             flat.Normalize();
             if (Neighbor != null) flat = Quaternion.Euler(0, Side * BesideDegrees(distance), 0) * flat;
-            var pos = head.position + flat * distance - Vector3.up * belowEyes;
-            float tilt = hands != null && hands.HasHands ? tiltDegrees : 70f; // steeper in the Editor so the mouse can reach
+            var pos = head.position + flat * distance - Vector3.up * (OpensAt?.below ?? belowEyes);
+            float tilt = OpensAt?.tilt ?? (hands != null && hands.HasHands ? tiltDegrees : 70f); // steeper in the Editor so the mouse can reach
             var rot = Quaternion.LookRotation(flat, Vector3.up) * Quaternion.Euler(-tilt, 0, 0);
             return new Pose(pos - rot * new Vector3(0, 0, slide), rot);
         }

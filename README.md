@@ -5,7 +5,7 @@ pads, clip tiles and dials floating in your room, over home Wi-Fi.
 
 Phase 0 (the latency spike) and the Phase 1 tap spike are done. Phase 1 is now
 building the MVP panels: the [clip launcher](docs/clip-launcher.md), the [mixer](docs/mixer.md),
-the [device macros](docs/macros.md) and the [drum and note pads](docs/pads.md) so far, with a [dock](docs/dock.md) to hide and show them.
+the [device macros](docs/macros.md), the [drum and note pads](docs/pads.md) and the [transport bar](docs/transport.md) so far, with a [dock](docs/dock.md) to hide and show them.
 
 ## How it fits together
 
@@ -36,10 +36,10 @@ the [device macros](docs/macros.md) and the [drum and note pads](docs/pads.md) s
 | Folder | What it is |
 | --- | --- |
 | [`bridge/`](bridge/) | Mac bridge app: UDP notes to IAC MIDI, discovery, clock pings, stuck-note protection, CSV latency log |
-| [`remote_script/LiveVR/`](remote_script/LiveVR/) | Live 12 Remote Script: OSC in and out, the 8x8 session ring (clips, tracks, scenes, loop progress), launch and stop, ring banking, mixer and meters, the selected rack's macros, the pads' track with its drums and scale, Perform edit lock |
-| [`unity/Assets/LiveVR/`](unity/Assets/LiveVR/) | Unity scripts. `LiveVRApp` runs the app (clip launcher, mixer, device macros and pads panels, and the dock); `SpikeRig` is the Phase 0 test rig with four drum pads, a 4x4 clip window and a latency readout |
-| [`tools/`](tools/) | `fake_headset.py` (test without the Quest), `osc_probe.py` (test the Remote Script), `analyze_latency.py` (gate verdict from a log), a compile check for the Unity scripts, `tap-sim` (tap detection simulator), `slider-check` (fader gesture checks), `hover-check` (when the compact mixer opens and closes), `pads-check` (which note each pad plays), `carry-check` (how a panel follows one or two hands) |
-| [`docs/`](docs/) | [Setup and test steps](docs/setup.md), [latency measurement plan](docs/phase0-latency-plan.md), [Phase 1 tap spike and retest steps](docs/phase1-tap-spike.md), [clip launcher panel](docs/clip-launcher.md), [mixer panel](docs/mixer.md), [device macros panel](docs/macros.md), [drum and note pads](docs/pads.md), [dock and compact mixer](docs/dock.md), [moving, tilting and turning panels](docs/move-panels.md) |
+| [`remote_script/LiveVR/`](remote_script/LiveVR/) | Live 12 Remote Script: OSC in and out, the 8x8 session ring (clips, tracks, scenes, loop progress), launch and stop, ring banking, mixer and meters, the selected rack's macros, the pads' track with its drums and scale, transport, tempo and recording, Perform edit lock |
+| [`unity/Assets/LiveVR/`](unity/Assets/LiveVR/) | Unity scripts. `LiveVRApp` runs the app (clip launcher, mixer, device macros and pads panels, the transport bar, and the dock); `SpikeRig` is the Phase 0 test rig with four drum pads, a 4x4 clip window and a latency readout |
+| [`tools/`](tools/) | `fake_headset.py` (test without the Quest), `osc_probe.py` (test the Remote Script), `analyze_latency.py` (gate verdict from a log), a compile check for the Unity scripts, `tap-sim` (tap detection simulator), `slider-check` (fader gesture checks), `hover-check` (when the compact mixer opens and closes), `pads-check` (which note each pad plays), `carry-check` (how a panel follows one or two hands), `transport-check` (hold to stop, tempo buttons, tap tempo) |
+| [`docs/`](docs/) | [Setup and test steps](docs/setup.md), [latency measurement plan](docs/phase0-latency-plan.md), [Phase 1 tap spike and retest steps](docs/phase1-tap-spike.md), [clip launcher panel](docs/clip-launcher.md), [mixer panel](docs/mixer.md), [device macros panel](docs/macros.md), [drum and note pads](docs/pads.md), [transport bar](docs/transport.md), [dock and compact mixer](docs/dock.md), [moving, tilting and turning panels](docs/move-panels.md) |
 
 ## Quick start
 
@@ -62,6 +62,7 @@ dotnet run --project tools/slider-check              # fader gesture against mad
 dotnet run --project tools/hover-check               # compact mixer opening and closing, the same way
 dotnet run --project tools/pads-check               # which note each pad plays, in every layout
 dotnet run --project tools/carry-check               # how a panel moves, tilts and turns with one or two hands
+dotnet run --project tools/transport-check           # hold to stop, tempo buttons, tap tempo, launch quantization
 ```
 
 The spec lives in the project's product spec doc (draft v0.2). Phase 0 exit gate:

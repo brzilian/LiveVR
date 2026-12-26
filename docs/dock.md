@@ -17,7 +17,7 @@ stays small until you reach for it.
 
 | Part | Behavior |
 | --- | --- |
-| Icons | Mixer, Session (the clip launcher) and Macros, 48 mm each. One press hides the panel; one more brings it back **where it was**. It shrinks into its icon and grows out of it in about 0.3 s. |
+| Icons | Mixer, Session (the clip launcher), Macros, [Pads](pads.md) and [Transport](transport.md), 48 mm each. One press hides the panel; one more brings it back **where it was**. It shrinks into its icon and grows out of it in about 0.3 s. |
 | Showing or hidden | A panel that shows has a lit tile with a cyan bar. A hidden one is only an outline. |
 | Before you touch | The icon under your finger gets a cyan rim. |
 | Remembered | What is hidden stays hidden the next time you open the app, separately for Perform and Produce. |

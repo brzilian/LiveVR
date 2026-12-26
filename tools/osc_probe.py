@@ -42,7 +42,7 @@ def main() -> None:
     ap.add_argument("--fire", nargs=2, type=int, metavar=("COL", "ROW"), help="launch this clip after connecting")
     ap.add_argument("--seconds", type=float, default=10.0, help="how long to listen")
     ap.add_argument("--size", type=int, default=8, help="session ring width and height (the panel uses 8)")
-    ap.add_argument("--progress", action="store_true", help="also print playing clips' loop progress")
+    ap.add_argument("--progress", action="store_true", help="also print playing clips' loop progress and the song position")
     ap.add_argument("--meters", action="store_true", help="also print the output meters")
     args = ap.parse_args()
 
@@ -60,7 +60,7 @@ def main() -> None:
     end = time.monotonic() + args.seconds
     next_ping = time.monotonic()
     got_any = False
-    shown: dict[tuple, list] = {}  # the rack and its macros come again every second; print only changes
+    shown: dict[tuple, list] = {}  # these come again every second; print only changes
     while time.monotonic() < end:
         if time.monotonic() >= next_ping:
             seq += 1
@@ -85,7 +85,10 @@ def main() -> None:
         elif address == "/livevr/meters":
             if args.meters:
                 print("meters", " ".join("  - " if v < 0 else f"{v:.2f}" for v in a))
-        elif address in ("/livevr/rack", "/livevr/macro"):
+        elif address == "/livevr/position":
+            if args.progress:
+                print("position", ".".join(str(v) for v in a))
+        elif address in ("/livevr/rack", "/livevr/macro", "/livevr/tempo", "/livevr/playing", "/livevr/transport"):
             key = (address, a[1] if address == "/livevr/macro" else 0)
             if shown.get(key) != a:
                 shown[key] = a

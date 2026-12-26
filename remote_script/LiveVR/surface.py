@@ -13,6 +13,13 @@ Messages in (UDP 9010):
   /livevr/scene/fire  i row
   /livevr/stop_all                                     stop every clip in the set
   /livevr/transport/play, /livevr/transport/stop
+  /livevr/transport/tempo         f bpm                20..999
+  /livevr/transport/record        i on                 Arrangement Record
+  /livevr/transport/record_clip                        record a new clip on the armed tracks; again: loop it
+  /livevr/transport/overdub       i on                 add to the MIDI clips that play
+  /livevr/transport/metronome     i on
+  /livevr/transport/quantization  i value              launch quantization, 0 None, 1 8 Bars .. 13 1/32, as in Live
+  /livevr/transport/undo, /livevr/transport/redo
   /livevr/ring   i track_offset i scene_offset         move the window to an absolute place
   /livevr/ring/move  i d_tracks i d_scenes             move the window by a step (1) or a bank (8)
   /livevr/workspace  s perform|produce                 Perform refuses editing commands
@@ -32,6 +39,11 @@ Messages in (UDP 9010):
 Messages out (to the headset, default UDP 9011):
   /livevr/ring i width i height i track_offset i scene_offset i num_tracks i num_scenes
   /livevr/tempo f bpm      /livevr/playing i 0|1      /livevr/beat i beat
+  /livevr/transport i record i clip i armed i overdub i metronome i can_undo i can_redo
+                    i quantization i numerator i denominator
+      clip: 0 idle 1 recording a new clip 2 about to; armed: some track can record.
+      Tempo, playing and transport are sent again every second.
+  /livevr/position i bar i beat i sixteenth            counted from 1, in the set's time signature
   /livevr/track i col s name i rgb i arm i stop      arm: 1 on 0 off -1 can't; stop: 0 idle 1 playing 2 stopping
   /livevr/scene i row s name i rgb i state           state: 0 idle 1 queued -1 no scene
   /livevr/clip  i col i row i state s name i rgb      state: 0 empty 1 stopped 2 queued 3 playing 4 recording
@@ -64,6 +76,9 @@ from .state import SetMirror, rack_beside, rack_macros
 LISTEN_PORT = 9010
 DEFAULT_REPLY_PORT = 9011
 MACRO_REFRESH_TICKS = 10  # about a second
+TRANSPORT_REFRESH_TICKS = 10
+MIN_TEMPO, MAX_TEMPO = 20.0, 999.0  # Live's own limits
+QUANTIZATIONS = 14
 PADS_EVERY_TICKS = 3      # a Drum Rack has 128 pads to look through
 PADS_REFRESH_LOOKS = 4    # about a second
 
@@ -87,6 +102,8 @@ class LiveVRSurface(ControlSurface):
         self._mixer_error = None
         self._macro_error = None
         self._macro_ticks = 0
+        self._transport_error = None
+        self._transport_ticks = 0
         self._pads = PadsMirror()
         self._pads_error = None
         self._pads_ticks = 0
@@ -155,10 +172,15 @@ class LiveVRSurface(ControlSurface):
         if self._headset is None:
             return
         song = self._live_song()
+        # A lost packet would leave a record light wrong until the next change, so repeat these.
+        self._transport_ticks += 1
+        if self._transport_ticks % TRANSPORT_REFRESH_TICKS == 0:
+            self._mirror.forget("tempo", "playing", "transport", "position")
         for address, args in self._mirror.diff(song):
             self._send(address, args)
         for address, args in self._mirror.progress(song):
             self._send(address, args)
+        self._push_transport(song)
         self._push_mixer(song)
         self._push_macros(song)
         self._push_pads(song)
@@ -166,6 +188,16 @@ class LiveVRSurface(ControlSurface):
         beat = self._mirror.beat(song)
         if beat is not None:
             self._send("/livevr/beat", [beat])
+
+    def _push_transport(self, song):
+        # Guarded like the mixer.
+        try:
+            for address, args in self._mirror.transport(song):
+                self._send(address, args)
+        except Exception as exc:
+            if str(exc) != self._transport_error:
+                self._transport_error = str(exc)
+                logger.exception("Could not read the transport")
 
     def _push_mixer(self, song):
         # On its own guard: a mixer error must not also stop the clip grid's updates.
@@ -267,10 +299,8 @@ class LiveVRSurface(ControlSurface):
                 song.scenes[s].fire()
         elif address == "/livevr/stop_all":
             song.stop_all_clips()
-        elif address == "/livevr/transport/play":
-            song.start_playing()
-        elif address == "/livevr/transport/stop":
-            song.stop_playing()
+        elif address.startswith("/livevr/transport/"):
+            self._handle_transport(song, address[len("/livevr/transport/"):], args)
         elif address == "/livevr/ring":
             self._mirror.track_offset = max(0, int(args[0]))
             self._mirror.scene_offset = max(0, int(args[1]))
@@ -294,6 +324,38 @@ class LiveVRSurface(ControlSurface):
             logger.info("Workspace: %s", self._workspace)
         else:
             logger.info("Unknown message %s %r", address, args)
+
+    @staticmethod
+    def _handle_transport(song, what, args):
+        if what == "play":
+            song.start_playing()
+        elif what == "stop":
+            song.stop_playing()
+        elif what == "record_clip":
+            song.trigger_session_record()
+        elif what == "undo":
+            if song.can_undo:
+                song.undo()
+        elif what == "redo":
+            if song.can_redo:
+                song.redo()
+        elif not args:
+            return
+        elif what == "tempo":
+            tempo = float(args[0])
+            if tempo == tempo:  # not NaN
+                song.tempo = max(MIN_TEMPO, min(MAX_TEMPO, tempo))
+        elif what == "record":
+            song.record_mode = bool(args[0])
+        elif what == "overdub":
+            song.session_record = bool(args[0])
+        elif what == "metronome":
+            song.metronome = bool(args[0])
+        elif what == "quantization":
+            value = int(args[0])
+            if 0 <= value < QUANTIZATIONS:
+                # Live's own enum type, because its Python API may refuse a plain number.
+                song.clip_trigger_quantization = type(song.clip_trigger_quantization)(value)
 
     def _handle_mixer(self, song, what, index, value):
         master = index == -1
