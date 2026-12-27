@@ -3,7 +3,7 @@
 #pragma warning disable
 using System;
 namespace UnityEngine {
-  public class Object { public string name; public static T[] FindObjectsByType<T>(FindObjectsSortMode m) where T:Object => null; public static void Destroy(Object o){} public static T FindAnyObjectByType<T>() where T:Object => null;
+  public class Object { public string name; public static T[] FindObjectsByType<T>(FindObjectsSortMode m) where T:Object => null; public static void Destroy(Object o){}
     public static bool operator==(Object a, Object b)=>true; public static bool operator!=(Object a, Object b)=>false; public override bool Equals(object o)=>false; public override int GetHashCode()=>0; }
   public enum FindObjectsSortMode { None }
   public class Component : Object { public GameObject gameObject; public Transform transform; public T GetComponent<T>() => default; public T GetComponentInParent<T>() => default; public T[] GetComponentsInChildren<T>() => null; }
@@ -39,7 +39,6 @@ namespace UnityEngine {
   public static class Debug { public static void Log(object o){} public static void LogWarning(object o){} }
   public static class Application { public static bool runInBackground; public static bool isEditor; }
   public class AudioClip : Object { public static AudioClip Create(string n, int samples, int channels, int rate, bool stream)=>null; public bool SetData(float[] d, int offset)=>true; }
-  public class AudioListener : Behaviour {}
   public class AudioSource : Behaviour { public bool playOnAwake; public float spatialBlend; public void PlayOneShot(AudioClip c, float volume){} }
   public class Camera : Behaviour { public static Camera main; public Color backgroundColor; public Ray ScreenPointToRay(Vector3 p)=>default; }
   public struct Ray { public Vector3 GetPoint(float d)=>default; }

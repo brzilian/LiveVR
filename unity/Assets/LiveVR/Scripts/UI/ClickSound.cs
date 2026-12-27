@@ -40,18 +40,9 @@ namespace LiveVR.UI
             return samples;
         }
 
-        /// <summary>Without an audio listener in the scene, Unity plays nothing. The camera rig normally brings one.</summary>
-        static void NeedListener()
-        {
-            if (Object.FindAnyObjectByType<AudioListener>() != null || Camera.main == null) return;
-            Debug.LogWarning("[LiveVR] The scene has no Audio Listener; adding one to the camera.");
-            Camera.main.gameObject.AddComponent<AudioListener>();
-        }
-
         public static void Play()
         {
             if (_source == null || AppSettings.Click == ClickLevel.Off) return;
-            NeedListener();
             // Made anew for each click. A sound made in code can go silent for good when the headset
             // changes its audio output, e.g. for headphones; this one is so short that it costs nothing.
             if (_clip != null) Object.Destroy(_clip);
