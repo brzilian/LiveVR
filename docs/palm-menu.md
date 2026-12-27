@@ -13,7 +13,8 @@ buttons with your right hand: switch between Perform and Produce, recenter, or o
 
 | Part | Behavior |
 | --- | --- |
-| Opens | With your palm facing you, fingers open, near the middle of your view, for 0.3 s. Never within 10 cm of a panel, and never while that hand holds a fader, dial or move handle, so playing doesn't open it. A line under the dock says how until you have done it once. |
+| Opens | With your palm facing you, fingers open, near the middle of your view, for 0.3 s. Never within 5 cm of a panel (the settings don't count), and never while that hand holds a fader, dial or move handle, so playing doesn't open it. A line under the dock says how until you have done it once. |
+| Doesn't open | Hold your palm up for 0.8 s and a line in front of it says why, for example **Move your hand away from the panel** or, on the wrong hand, **The menu is on your left palm**. |
 | While open | It follows your hand and **stands still** when your other index finger comes within 8 cm. |
 | Closes | 0.4 s after you turn your palm away or lower your hand, never while a finger is on it. |
 | Perform, Produce | Cyan is the one you are in. Changes the panels in about 0.3 s; the menu stays, so you can go straight back. Playback and recording carry on. A note you are holding ends. |

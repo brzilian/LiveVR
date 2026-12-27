@@ -51,6 +51,9 @@ namespace LiveVR.Panels
         }
 
         readonly PalmOpen _open = new PalmOpen();
+        readonly PalmOpen _wrongHand = new PalmOpen(); // the same gesture with the hand that presses
+        GameObject _hint;
+        TextMeshPro _hintWords;
         Transform _body;
         Key _perform, _produce, _recenter, _settings;
         MeshFilter _recenterIcon;
@@ -101,7 +104,11 @@ namespace LiveVR.Panels
             _targets = new[] { _perform.Button.Target, _produce.Button.Target, _recenter.Button.Target, _settings.Button.Target };
             _cover = new PanelCover(transform, new Vector3(w / 2f, 0, d / 2f), new Vector3(-w / 2f, 0, -d / 2f));
             _body.gameObject.SetActive(false);
+            _hint = MoveHandle.Hint(transform, "", 0.124f, out _hintWords);
         }
+
+        /// <summary>The settings were closed with their own cross: a palm that is still up may open the menu again.</summary>
+        public void Rearm() => _open.Rearm();
 
         Key Make(string name, int column, int row, Action press)
         {
@@ -153,10 +160,11 @@ namespace LiveVR.Panels
             {
                 _left = AppSettings.MenuOnLeft;
                 _open.Close();
+                _wrongHand.Close();
             }
 
             bool tracked = hands.TryGetPalm(_left, out var palm);
-            bool open = _open.Step(Time.unscaledTime, Read(head, tracked, palm));
+            bool open = _open.Step(Time.unscaledTime, Read(head, _left, tracked, palm));
             if (Application.isEditor && !hands.HasHands && EditorPointer.MenuKeyDown())
             {
                 _editorOpen = !_editorOpen;
@@ -167,6 +175,7 @@ namespace LiveVR.Panels
             if (open) MarkLearned();
             open |= _editorOpen;
             PanelPlacement.PinchBlocked = open;
+            Explain(head, open, tracked, palm);
 
             _size = Mathf.Clamp01(_size + (open ? 1f : -1f) * Time.unscaledDeltaTime / GrowSeconds);
             bool showing = _size > 0f;
@@ -183,10 +192,30 @@ namespace LiveVR.Panels
             Paint();
         }
 
-        PalmOpen.Reading Read(Transform head, bool tracked, in Palm palm)
+        /// <summary>A palm held up in vain gets a line of words that says what to do.</summary>
+        void Explain(Transform head, bool open, bool tracked, in Palm palm)
+        {
+            bool otherTracked = hands.TryGetPalm(!_left, out var other);
+            bool wrong = _wrongHand.Step(Time.unscaledTime, Read(head, !_left, otherTracked && !open, other)) && otherTracked && !open;
+            string words = wrong ? (_left ? "The menu is on your left palm" : "The menu is on your right palm") : _open.Blocked switch
+            {
+                PalmOpen.Reason.NearPanel => "Move your hand away from the panel",
+                PalmOpen.Reason.Busy => "This hand is holding a control",
+                PalmOpen.Reason.FingersBent => "Open your fingers",
+                PalmOpen.Reason.TurnedAway => "Turn your palm to your face",
+                _ => "",
+            };
+            bool say = _size <= 0f && words.Length > 0 && (wrong || tracked);
+            if (_hint.activeSelf != say) _hint.SetActive(say);
+            if (!say) return;
+            if (_hintWords.text != words) _hintWords.text = words;
+            Face(head, ToUnity(wrong ? other.Middle : palm.Middle) + (head.position - ToUnity(wrong ? other.Middle : palm.Middle)).normalized * 0.05f); // in front of the palm
+        }
+
+        PalmOpen.Reading Read(Transform head, bool left, bool tracked, in Palm palm)
         {
             var r = new PalmOpen.Reading { Tracked = tracked, FingerDistance = float.MaxValue, PanelDistance = float.MaxValue };
-            if (_open.IsOpen && hands.TryGetIndexTip(!_left, out var tip))
+            if (left == _left && _open.IsOpen && hands.TryGetIndexTip(!left, out var tip))
             {
                 var p = transform.InverseTransformPoint(tip);
                 float w = Width * Mm / 2f, d = Depth * Mm / 2f;
@@ -198,10 +227,10 @@ namespace LiveVR.Panels
             r.FacingDegrees = Vector3.Angle(ToUnity(palm.Normal), toHead);
             r.ViewDegrees = Vector3.Angle(head.forward, -toHead);
             r.Fingers = palm.Fingers;
-            r.Busy = Fingertips.IsCapturedByOther(_left ? 0 : 1, null);
-            if (_open.IsOpen) return r;
+            r.Busy = Fingertips.IsCapturedByOther(left ? 0 : 1, null);
+            if (left == _left && _open.IsOpen) return r;
             r.PanelDistance = NearestPanel(at);
-            if (hands.TryGetIndexTip(_left, out var finger)) r.PanelDistance = Mathf.Min(r.PanelDistance, NearestPanel(finger));
+            if (hands.TryGetIndexTip(left, out var finger)) r.PanelDistance = Mathf.Min(r.PanelDistance, NearestPanel(finger));
             return r;
         }
 
@@ -209,11 +238,7 @@ namespace LiveVR.Panels
         {
             float nearest = float.MaxValue;
             foreach (var panel in GlassPanel.All)
-            {
-                var p = panel.transform.InverseTransformPoint(at);
-                Vector3 far = panel.Corner, near = panel.NearCorner;
-                nearest = Mathf.Min(nearest, PalmOpen.Distance(p.x, p.z, p.y, near.x, far.x, near.z, far.z));
-            }
+                if (!panel.OnTop) nearest = Mathf.Min(nearest, panel.DistanceTo(at)); // nobody plays the settings, and they open right by the hand
             return nearest;
         }
 

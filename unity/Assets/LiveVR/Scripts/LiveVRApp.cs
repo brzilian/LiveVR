@@ -328,7 +328,11 @@ namespace LiveVR
             }
             _settings = OpenPanel<SettingsPanel>("Settings");
             _settings.OpenAt = at;
-            _settings.Closed += CloseSettings;
+            _settings.Closed += () =>
+            {
+                CloseSettings();
+                _menu.Rearm();
+            };
             _settings.GrowIn();
         }
 
