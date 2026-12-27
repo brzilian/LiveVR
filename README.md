@@ -49,7 +49,7 @@ Full steps, including where each setting lives, are in
 1. **Bridge:** `cd bridge && python3 -m venv .venv && . .venv/bin/activate && pip install -r requirements.txt && python -m livevr_bridge`
 2. **Live:** copy `remote_script/LiveVR` to `~/Music/Ableton/User Library/Remote Scripts/`, pick *LiveVR* as a control surface, turn on *Track* input for *IAC Driver Bus 1*, and arm a Drum Rack track.
 3. **Check without the headset:** `python3 tools/fake_headset.py` should play the drum 100 times and print the latency.
-4. **Unity:** add the scripts to a Unity 6 project with the Meta XR SDK, put a `SpikeRig` on an empty GameObject, build to the Quest.
+4. **Unity:** add the scripts to a Unity 6.7 project with the Meta XR SDK, put a `SpikeRig` on an empty GameObject, build to the Quest.
 5. **Measure:** follow [the latency plan](docs/phase0-latency-plan.md) and fill in its results table.
 
 ## Tests

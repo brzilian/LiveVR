@@ -3,6 +3,7 @@ using LiveVR.Input;
 using LiveVR.Interaction;
 using LiveVR.UI;
 using TMPro;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 
 namespace LiveVR.Panels
@@ -20,7 +21,7 @@ namespace LiveVR.Panels
     ///
     /// In the Editor, M opens and closes it.
     /// </summary>
-    public class PalmMenu : MonoBehaviour
+    public partial class PalmMenu : MonoBehaviour
     {
         const float Mm = 0.001f;
         const float Width = 142f, Depth = 126f, ButtonW = 56f, ButtonH = 48f, Pad = 10f, Gap = 10f; // mm
@@ -64,7 +65,7 @@ namespace LiveVR.Panels
         float _size;
         Vector3 _side; // from the hand to the menu, smoothed
 
-        static bool? _learned;
+        [AutoStaticsCleanup] static bool? _learned;
         /// <summary>The user has opened the menu once, so the words that say how are no longer needed.</summary>
         public static bool Learned => _learned ??= PlayerPrefs.GetString(LearnedKey, "") == "1";
 

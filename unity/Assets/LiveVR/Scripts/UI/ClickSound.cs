@@ -1,3 +1,4 @@
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 
 namespace LiveVR.UI
@@ -6,7 +7,8 @@ namespace LiveVR.UI
     /// The short click that buttons make in the headset. Pads and clips never click: the click
     /// would come first and Live's sound a moment later.
     /// </summary>
-    public static class ClickSound
+    [AutoStaticsCleanup] // Attach makes them again
+    public static partial class ClickSound
     {
         const int Rate = 48000;
         const float Seconds = 0.035f, Pitch = 1900f;

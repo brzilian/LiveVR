@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Linq;
 using LiveVR.Input;
 using LiveVR.Interaction;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 
 namespace LiveVR.UI
@@ -22,7 +23,7 @@ namespace LiveVR.UI
     /// Places are saved in the headset's tracking space (PlayerPrefs). That holds while the
     /// Quest keeps the same boundary; spatial anchors (SPA-3) can replace it later.
     /// </summary>
-    public class PanelPlacement : MonoBehaviour
+    public partial class PanelPlacement : MonoBehaviour
     {
         [Tooltip("Key for the saved place, e.g. ClipLauncher. The workspace is added to it.")]
         public string panelId = "Panel";
@@ -41,7 +42,7 @@ namespace LiveVR.UI
         /// For a panel that opens at another height: how far below the eyes, and its tilt there.
         /// The two settings above still say how it tilts once it is moved. Set it before the first Update.
         /// </summary>
-        public (float below, float tilt)? OpensAt;
+        [System.NonSerialized] public (float below, float tilt)? OpensAt;
 
         [Header("Tilt while it is moved")]
         [Tooltip("How far the panel leans forward, face down toward you, when its middle is Above Eyes or higher, degrees. " +
@@ -77,16 +78,16 @@ namespace LiveVR.UI
         [HideInInspector] public bool remembered = true;
 
         public const float UndoSeconds = 8f;
-        static readonly List<PanelPlacement> _all = new List<PanelPlacement>(); // hidden ones too
-        static float _recenteredAt = -UndoSeconds; // the last time the panels were recentered
+        [AutoStaticsCleanup] static readonly List<PanelPlacement> _all = new List<PanelPlacement>(); // hidden ones too
+        [AutoStaticsCleanup] static float _recenteredAt = -UndoSeconds; // the last time the panels were recentered
         Pose? _before; // where this one was then
         Pose? _owed;   // hidden in the dock when it was sent somewhere: it goes there when it comes back
         Pose _home;    // its place while it is hidden, or on its way into or out of the dock
 
         /// <summary>The palm menu is open. A pinch with a palm turned to you is the Quest's own gesture, not a recenter.</summary>
-        public static bool PinchBlocked;
-        static float _pinchStart = -1f;
-        static int _pinchFrame = -1;
+        [AutoStaticsCleanup] public static bool PinchBlocked;
+        [AutoStaticsCleanup] static float _pinchStart = -1f;
+        [AutoStaticsCleanup] static int _pinchFrame = -1;
 
         readonly bool[] _holding = new bool[2]; // 0 left, 1 right
         readonly PanelCarry _carry = new PanelCarry();

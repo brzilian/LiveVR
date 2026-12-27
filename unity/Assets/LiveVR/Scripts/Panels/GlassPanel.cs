@@ -4,6 +4,7 @@ using LiveVR.Interaction;
 using LiveVR.Net;
 using LiveVR.UI;
 using TMPro;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 
 namespace LiveVR.Panels
@@ -16,7 +17,7 @@ namespace LiveVR.Panels
     /// A panel lies in its local XZ plane, tops of tiles at y = 0 facing +Y, reading from the
     /// far edge (+Z) toward the user.
     /// </summary>
-    public abstract class GlassPanel : MonoBehaviour
+    public abstract partial class GlassPanel : MonoBehaviour
     {
         public LiveClient live;
         public IsdkHandFingertips hands;
@@ -53,7 +54,7 @@ namespace LiveVR.Panels
         protected readonly List<(PanelButton button, int dTracks, int dScenes)> Nav = new List<(PanelButton, int, int)>();
 
         /// <summary>Every panel that is showing.</summary>
-        public static readonly List<GlassPanel> All = new List<GlassPanel>();
+        [AutoStaticsCleanup] public static readonly List<GlassPanel> All = new List<GlassPanel>();
 
         readonly MeshRenderer[] _edge = new MeshRenderer[4]; // far, near, left, right
         TextMeshPro _status;
@@ -77,7 +78,7 @@ namespace LiveVR.Panels
         /// <summary>1, or less while another panel has opened over this one (see <see cref="PanelCover"/>).</summary>
         public float CoverDim { get; set; } = 1f;
         /// <summary>Open here instead of at the remembered place. Set it before the panel starts.</summary>
-        public Pose? OpenAt;
+        [System.NonSerialized] public Pose? OpenAt;
         /// <summary>It opens over the others: they give way to it, never the other way round.</summary>
         public virtual bool OnTop => false;
         /// <summary>Off: hidden in the dock.</summary>

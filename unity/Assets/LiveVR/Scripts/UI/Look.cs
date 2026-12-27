@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using TMPro;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 
 namespace LiveVR.UI
@@ -11,11 +12,12 @@ namespace LiveVR.UI
     /// Panels lie in their local XZ plane facing +Y (like PokeTarget), so "up" on the
     /// panel is +Z and text is laid flat with Euler(90, 0, 0).
     /// </summary>
-    public static class Look
+    public static partial class Look
     {
         /// <summary>The app's own color: hover, focus, selection, beat. Never a clip state.</summary>
         public static readonly Color Cyan = new Color32(0x8F, 0xE3, 0xE8, 0xFF);
         /// <summary>Panel glass, #101114. 75% unless the settings say otherwise.</summary>
+        [AutoStaticsCleanup]
         public static Color Glass { get; private set; } = new Color(0x10 / 255f, 0x11 / 255f, 0x14 / 255f, 0.75f);
         public static readonly Color Edge = new Color(0.62f, 0.65f, 0.70f);
         public static readonly Color Text = new Color(0.92f, 0.94f, 0.95f);
@@ -26,12 +28,12 @@ namespace LiveVR.UI
         public static readonly Color Record = new Color(0.92f, 0.18f, 0.16f);
 
         /// <summary>Opaque URP Lit, for tiles, buttons and icons (set by LiveVRApp).</summary>
-        public static Material Solid;
+        [AutoStaticsCleanup] public static Material Solid;
         /// <summary>Transparent URP material for the glass slab (set by LiveVRApp).</summary>
-        public static Material GlassMaterial;
+        [AutoStaticsCleanup] public static Material GlassMaterial;
 
-        static MaterialPropertyBlock _props;
-        static readonly List<Renderer> _glass = new List<Renderer>();
+        [NoAutoStaticsCleanup] static MaterialPropertyBlock _props; // scratch: filled anew at each use
+        [AutoStaticsCleanup] static readonly List<Renderer> _glass = new List<Renderer>();
 
         /// <summary>Gives a panel's slab, or the like, the color of the glass, now and when its opacity changes.</summary>
         public static void MakeGlass(Renderer r)
