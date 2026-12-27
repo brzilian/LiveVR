@@ -81,8 +81,6 @@ static class Program
         Check("back of the left hand: points away", Hand(true, -1f, 0f).Normal.Z > 0.99f);
         Check("right palm to the user: points at the user", Hand(false, -1f, 0f).Normal.Z < -0.99f);
         Check("back of the right hand: points away", Hand(false, 1f, 0f).Normal.Z > 0.99f);
-        Check("left hand: the little finger is to the right", Hand(true, 1f, 0f).LittleSide.X > 0.9f);
-        Check("right hand: the little finger is to the left", Hand(false, -1f, 0f).LittleSide.X < -0.9f);
         Check("straight fingers count as open", Hand(true, 1f, 0f).Fingers > 0.7f);
         Check("a fist does not", Hand(true, 1f, 1f).Fingers < 0f);
         var one = new Vector3(1, 1, 1);
@@ -151,16 +149,15 @@ static class Program
         Check("says nothing once it is open", Why(1f, Facing) == PalmOpen.Reason.None);
         Check("says nothing after Settings was pressed", pressed.Menu.Blocked == PalmOpen.Reason.None);
 
-        // 142 x 126 mm, its edge 72 mm from the middle of the palm.
-        Check("beside the hand: 143 mm", Close(PalmOpen.Reach(1f, 0f, 0.142f, 0.126f, 0.072f), 0.143f, 1e-4f));
-        Check("under the hand: 135 mm", Close(PalmOpen.Reach(0f, -1f, 0.142f, 0.126f, 0.072f), 0.135f, 1e-4f));
-        bool clear = true;
-        for (int a = 0; a < 360; a += 5)
-        {
-            float x = (float)Math.Cos(a * Math.PI / 180), y = (float)Math.Sin(a * Math.PI / 180), d = PalmOpen.Reach(x, y, 0.142f, 0.126f, 0.072f);
-            clear &= PalmOpen.Distance(-x * d, -y * d, 0f, -0.071f, 0.071f, -0.063f, 0.063f) >= 0.0719f;
-        }
-        Check("the menu keeps clear of the palm all the way round", clear);
+        // 142 x 126 mm, high and to the side of the hand.
+        var place = PalmOpen.Place(true, 0f, 0.142f, 0.126f);
+        Check("left hand: 72 mm to the right, starting just above the middle of the palm", Close(place.right - 0.071f, 0.072f, 1e-4f) && Close(place.up - 0.063f, 0.012f, 1e-4f));
+        var mirrored = PalmOpen.Place(false, 0f, 0.142f, 0.126f);
+        Check("right hand: the same to the left", Close(mirrored.right, -place.right, 1e-5f) && Close(mirrored.up, place.up, 1e-5f));
+        Check("fingers that lean toward it push it out", Close(PalmOpen.Place(true, 0.07f, 0.142f, 0.126f).right - 0.071f, 0.09f, 1e-4f));
+        Check("the same on the right hand", Close(PalmOpen.Place(false, -0.07f, 0.142f, 0.126f).right + 0.071f, -0.09f, 1e-4f));
+        Check("but not beyond 11 cm", Close(PalmOpen.Place(true, 0.2f, 0.142f, 0.126f).right - 0.071f, 0.11f, 1e-4f));
+        Check("fingers that lean away don't pull it in", Close(PalmOpen.Place(true, -0.07f, 0.142f, 0.126f).right, place.right, 1e-5f));
         Check("over a panel only the height counts", Close(PalmOpen.Distance(0.1f, 0f, 0.05f, -0.2f, 0.2f, -0.1f, 0.1f), 0.05f, 1e-5f));
         Check("past its corner both ways count", Close(PalmOpen.Distance(0.23f, 0.14f, 0f, -0.2f, 0.2f, -0.1f, 0.1f), 0.05f, 1e-5f));
 

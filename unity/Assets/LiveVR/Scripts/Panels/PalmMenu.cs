@@ -10,7 +10,7 @@ namespace LiveVR.Panels
 {
     /// <summary>
     /// The palm menu: turn the palm of the hand you don't press with to your face, and four buttons
-    /// appear beside its little finger. The other hand presses them.
+    /// appear above and beside it. The other hand presses them.
     ///
     ///   [Perform]   [Produce]
     ///   [Recenter]  [Settings]
@@ -27,8 +27,6 @@ namespace LiveVR.Panels
         const float Width = 142f, Depth = 126f, ButtonW = 56f, ButtonH = 48f, Pad = 10f, Gap = 10f; // mm
         const float GlassTop = -0.012f, GlassThickness = 0.004f, EdgeLine = 0.0008f;
         const float LabelShare = 0.7f; // cap height of a font size, as on the design
-        /// <summary>From the middle of the palm to the menu's edge, meters: just past the hand.</summary>
-        const float ClearOfHand = 0.072f;
         const float FollowSpeed = 12f, GrowSeconds = 0.12f;
         const float TouchHeight = 0.03f, TouchMargin = 0.01f;
         const string LearnedKey = "LiveVR.PalmMenu.Learned";
@@ -63,7 +61,6 @@ namespace LiveVR.Panels
         PokeTarget[] _targets;
         bool _left, _editorOpen, _wasOpen;
         float _size;
-        Vector3 _side; // from the hand to the menu, smoothed
 
         [AutoStaticsCleanup] static bool? _learned;
         /// <summary>The user has opened the menu once, so the words that say how are no longer needed.</summary>
@@ -245,21 +242,16 @@ namespace LiveVR.Panels
 
         static Vector3 ToUnity(System.Numerics.Vector3 v) => new Vector3(v.X, v.Y, v.Z);
 
-        /// <summary>Keeps the menu beside the little finger, whichever way the hand is turned, facing the user.</summary>
+        /// <summary>Keeps the menu high and to the side of the hand, away from the thumb, facing the user.</summary>
         void Follow(Transform head, in Palm palm, bool jump)
         {
             var at = ToUnity(palm.Middle);
+            var turn = Facing(head, at); // its x and z are right and up as the user sees them
+            var tip = Quaternion.Inverse(turn) * (ToUnity(palm.FarTip) - at);
+            var (right, up) = PalmOpen.Place(_left, tip.x, Width * Mm, Depth * Mm);
+            var to = at + turn * new Vector3(right, 0, up);
             float k = jump ? 1f : 1f - Mathf.Exp(-FollowSpeed * Time.unscaledDeltaTime);
-            var toEyes = (head.position - at).normalized;
-            var side = Vector3.ProjectOnPlane(ToUnity(palm.LittleSide), toEyes);
-            if (side.sqrMagnitude < 0.01f) side = head.right * (_left ? 1f : -1f); // the hand is edge on
-            _side = jump ? side.normalized : Vector3.Lerp(_side, side.normalized, k);
-            var way = _side.sqrMagnitude > 0.01f ? _side.normalized : side.normalized;
-
-            var turn = Facing(head, at);
-            var seen = Quaternion.Inverse(turn) * way;
-            float reach = PalmOpen.Reach(seen.x, seen.z, Width * Mm, Depth * Mm, ClearOfHand);
-            Face(head, jump ? at + way * reach : Vector3.Lerp(transform.position, at + way * reach, k));
+            Face(head, Vector3.Lerp(transform.position, to, k));
         }
 
         void Face(Transform head, Vector3 at) => transform.SetPositionAndRotation(at, Facing(head, at));

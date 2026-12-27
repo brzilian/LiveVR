@@ -9,8 +9,8 @@ namespace LiveVR.Interaction
         public Vector3 Middle;
         /// <summary>Straight out of the palm.</summary>
         public Vector3 Normal;
-        /// <summary>Along the knuckles, from the index finger to the little finger.</summary>
-        public Vector3 LittleSide;
+        /// <summary>The tip of the middle finger.</summary>
+        public Vector3 FarTip;
         /// <summary>How straight the least straight of index, middle and ring finger is: about 0.8 open, 0 or less in a fist.</summary>
         public float Fingers;
 
@@ -18,13 +18,13 @@ namespace LiveVR.Interaction
         public static bool TryRead(bool left, Vector3 wrist, Vector3 littleKnuckle, Vector3[] knuckles, Vector3[] tips, out Palm palm)
         {
             palm = default;
-            Vector3 toIndex = knuckles[0] - wrist, toLittle = littleKnuckle - wrist, across = littleKnuckle - knuckles[0];
+            Vector3 toIndex = knuckles[0] - wrist, toLittle = littleKnuckle - wrist;
             // Unity's axes are left-handed, but the cross product is worked out the same way:
             // for a left palm turned to you with the fingers up, this one points at you.
             var normal = Vector3.Cross(toIndex, toLittle);
-            if (normal.LengthSquared() < 1e-10f || across.LengthSquared() < 1e-6f) return false;
+            if (normal.LengthSquared() < 1e-10f) return false;
             palm.Normal = Vector3.Normalize(left ? normal : -normal);
-            palm.LittleSide = Vector3.Normalize(across);
+            palm.FarTip = tips[1];
             palm.Middle = (wrist + (knuckles[0] + littleKnuckle) / 2f) / 2f;
             palm.Fingers = float.MaxValue;
             for (int i = 0; i < knuckles.Length; i++)
@@ -150,12 +150,21 @@ namespace LiveVR.Interaction
             _since = -1f;
         }
 
+        const float ClearOfPalm = 0.072f, ClearOfTip = 0.020f, FurthestOut = 0.110f, AbovePalm = 0.012f;
+
         /// <summary>
-        /// From the middle of the palm to the middle of the menu, for a menu that lies that way from the
-        /// hand. <paramref name="x"/> and <paramref name="y"/> are the direction as seen on the menu, one unit long.
+        /// Where the menu goes: its near edge just past the hand, or past the fingers if they lean that way,
+        /// and its lower edge a little above the middle of the palm. Returns the way from there to the
+        /// menu's middle, right and up as the user sees it, meters.
         /// </summary>
-        public static float Reach(float x, float y, float width, float height, float clear) =>
-            clear + Math.Abs(x) * width / 2f + Math.Abs(y) * height / 2f;
+        /// <param name="toRight">To the right of the hand (a left hand) or to the left.</param>
+        /// <param name="tipRight">How far to the right of the palm's middle the fingertips are.</param>
+        public static (float right, float up) Place(bool toRight, float tipRight, float width, float height)
+        {
+            float lean = (toRight ? tipRight : -tipRight) + ClearOfTip;
+            float across = Math.Min(FurthestOut, Math.Max(ClearOfPalm, lean)) + width / 2f;
+            return (toRight ? across : -across, AbovePalm + height / 2f);
+        }
 
         /// <summary>How far a point is from a flat rectangle around the origin, given its place on it and its height.</summary>
         public static float Distance(float x, float y, float height, float left, float right, float near, float far)
