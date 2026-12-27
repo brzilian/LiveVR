@@ -36,8 +36,14 @@ namespace UnityEngine {
   public class Mesh : Object { public Vector3[] vertices, normals; public int[] triangles; public void SetVertices(System.Collections.Generic.List<Vector3> v){} public void SetTriangles(System.Collections.Generic.List<int> t, int s){} public void RecalculateBounds(){} public void Clear(){} }
   public class MeshFilter : Component { public Mesh sharedMesh; }
   public static class Debug { public static void Log(object o){} public static void LogWarning(object o){} }
-  public static class Application { public static bool runInBackground; public static bool isEditor; }
-  public class AudioClip : Object { public static AudioClip Create(string n, int samples, int channels, int rate, bool stream)=>null; public bool SetData(float[] d, int offset)=>true; }
+  public static class Application { public static RuntimePlatform platform; public static bool runInBackground; public static bool isEditor; }
+  public class AudioClip : Object {}
+  public class AudioListener : Behaviour { public static float volume; public static bool pause; }
+  public struct AudioConfiguration {}
+  public static class AudioSettings { public static double dspTime; public static AudioConfiguration GetConfiguration()=>default; public static bool Reset(AudioConfiguration c)=>true; }
+  public class AndroidJavaObject : IDisposable { public T Call<T>(string n, params object[] a)=>default; public T GetStatic<T>(string n)=>default; public void Dispose(){} }
+  public class AndroidJavaClass : AndroidJavaObject { public AndroidJavaClass(string n){} }
+  public enum RuntimePlatform { Android }
   public class AudioSource : Behaviour { public bool playOnAwake; public float spatialBlend; public void PlayOneShot(AudioClip c, float volume){} }
   public class Camera : Behaviour { public static Camera main; public Color backgroundColor; public Ray ScreenPointToRay(Vector3 p)=>default; }
   public struct Ray { public Vector3 GetPoint(float d)=>default; }
@@ -52,7 +58,7 @@ namespace UnityEngine {
   public class RectTransform : Transform { public Vector2 pivot, sizeDelta; }
   public class MaterialPropertyBlock { public void SetColor(string n, Color c){} }
   public class Font : Object { public Material material; }
-  public static class Resources { public static T GetBuiltinResource<T>(string p)=>default; }
+  public static class Resources { public static T GetBuiltinResource<T>(string p)=>default; public static T Load<T>(string p) where T:Object => null; }
   public enum TextAnchor { LowerLeft }
   public class TextMesh : Component { public Font font; public int fontSize; public float characterSize; public TextAnchor anchor; public Color color; public string text; }
   public enum KeyCode { Alpha1, M }

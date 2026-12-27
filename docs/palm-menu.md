@@ -45,7 +45,7 @@ its starting value, and the slider catches on it.
 | Panel opacity | 60 to 100 %, starts at **75** | How much of the room shows through the glass. |
 | Room | **Clear**, Dimmed | Dimmed darkens the room by about half behind the panels. |
 | I press with | Left hand, **Right hand** | Moves the menu and the long recenter pinch to your other hand. Panels stay where they are. |
-| Click sound | Off, **Soft**, Loud | In the headset, for buttons. Pads and clips never click. |
+| Click sound | Off, **Soft**, Loud | In the headset, for buttons. Pads and clips never click. When you choose Soft or Loud, the top of the panel says whether the click is playing and how loud the headset is set, or what is wrong. |
 
 The panel stays where it opened when you lower your hand, and has the usual
 [move handle](move-panels.md). Where it lies over another panel, that part is hidden and can't be
