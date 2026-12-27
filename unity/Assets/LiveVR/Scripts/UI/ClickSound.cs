@@ -43,9 +43,7 @@ namespace LiveVR.UI
         /// <summary>Without an audio listener in the scene, Unity plays nothing. The camera rig normally brings one.</summary>
         static void NeedListener()
         {
-            foreach (var l in Object.FindObjectsByType<AudioListener>(FindObjectsSortMode.None))
-                if (l.isActiveAndEnabled) return;
-            if (Camera.main == null) return;
+            if (Object.FindAnyObjectByType<AudioListener>() != null || Camera.main == null) return;
             Debug.LogWarning("[LiveVR] The scene has no Audio Listener; adding one to the camera.");
             Camera.main.gameObject.AddComponent<AudioListener>();
         }

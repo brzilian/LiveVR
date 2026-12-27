@@ -3,7 +3,7 @@
 #pragma warning disable
 using System;
 namespace UnityEngine {
-  public class Object { public string name; public static T[] FindObjectsByType<T>(FindObjectsSortMode m) where T:Object => null; public static void Destroy(Object o){}
+  public class Object { public string name; public static T[] FindObjectsByType<T>(FindObjectsSortMode m) where T:Object => null; public static void Destroy(Object o){} public static T FindAnyObjectByType<T>() where T:Object => null;
     public static bool operator==(Object a, Object b)=>true; public static bool operator!=(Object a, Object b)=>false; public override bool Equals(object o)=>false; public override int GetHashCode()=>0; }
   public enum FindObjectsSortMode { None }
   public class Component : Object { public GameObject gameObject; public Transform transform; public T GetComponent<T>() => default; public T GetComponentInParent<T>() => default; public T[] GetComponentsInChildren<T>() => null; }
