@@ -1,12 +1,13 @@
 # Palm menu and settings (Phase 1)
 
-Turn your left palm to your face and a small menu appears beside your little finger. Press its
+Turn your left palm to your face and a small menu appears high and to the right of your hand. Press its
 buttons with your right hand: switch between Perform and Produce, recenter, or open the settings.
 
 ```
               [ Perform   ] [ Produce      ]
-   (palm)     [ Play live ] [ Build tracks ]
+              [ Play live ] [ Build tracks ]
               [ Recenter  ] [ Settings     ]
+   (palm)
 ```
 
 ## The menu
@@ -53,7 +54,7 @@ pressed. Close it with its cross, or from the menu.
 If you had set velocities before this version, those pads keep them, also if you left them at 100.
 
 The times, distances and angles are first guesses. They are at the top of
-`Interaction/PalmOpen.cs`, checked by `tools/palm-check`; the size and place of the menu are in
+`Interaction/PalmOpen.cs`, checked by `tools/palm-check`; the size of the menu is in
 `Panels/PalmMenu.cs`. **Show Palm Menu** on **LiveVR App** turns it off.
 
 ## Try it
@@ -84,7 +85,7 @@ The bridge and Live's Remote Script haven't changed.
 ### 3. In the headset
 
 1. Hold your left hand away from the panels and turn the palm to your face, fingers open. The menu
-   opens to the right of it, and the line under the dock is gone.
+   opens above and to the right of it, and the line under the dock is gone.
 2. Bring your right index finger close: the menu stands still. Lower your left hand: it closes.
 3. Play the pads and clips for a while with both hands. The menu must stay closed.
 4. Start a clip, then press **Produce**: the clips get smaller and the music goes on. Move a panel,
@@ -92,7 +93,7 @@ The bridge and Live's Remote Script haven't changed.
 5. Move a few panels, press **Recenter**, then **Undo** within 8 s: they go back.
 6. Press **Settings** and lower your hand: the panel stays. Try each row and watch the pads, the
    glass and the room. Listen to **Soft** and **Loud**.
-7. Choose **Left hand**: the menu now opens on your right palm, to the left of it.
+7. Choose **Left hand**: the menu now opens on your right palm, above and to the left of it.
 8. Close the settings, quit the app and open it again: your choices are still there.
 
 Most useful to hear back: does the menu open **when you want it to**, does it ever open **while you

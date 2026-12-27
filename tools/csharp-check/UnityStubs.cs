@@ -39,6 +39,7 @@ namespace UnityEngine {
   public static class Debug { public static void Log(object o){} public static void LogWarning(object o){} }
   public static class Application { public static bool runInBackground; public static bool isEditor; }
   public class AudioClip : Object { public static AudioClip Create(string n, int samples, int channels, int rate, bool stream)=>null; public bool SetData(float[] d, int offset)=>true; }
+  public class AudioListener : Behaviour {}
   public class AudioSource : Behaviour { public bool playOnAwake; public float spatialBlend; public void PlayOneShot(AudioClip c, float volume){} }
   public class Camera : Behaviour { public static Camera main; public Color backgroundColor; public Ray ScreenPointToRay(Vector3 p)=>default; }
   public struct Ray { public Vector3 GetPoint(float d)=>default; }

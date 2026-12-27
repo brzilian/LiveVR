@@ -14,6 +14,7 @@ namespace LiveVR.UI
 
         static AudioSource _source;
         static AudioClip _clip;
+        static float[] _samples;
 
         /// <summary>Gives the click something to play from.</summary>
         public static void Attach(GameObject to)
@@ -21,8 +22,7 @@ namespace LiveVR.UI
             _source = to.AddComponent<AudioSource>();
             _source.playOnAwake = false;
             _source.spatialBlend = 0f; // the same from everywhere
-            _clip = AudioClip.Create("Click", (int)(Rate * Seconds), 1, Rate, false);
-            _clip.SetData(Samples(), 0);
+            _samples = Samples();
         }
 
         /// <summary>A soft tone that drops a little and fades out.</summary>
@@ -40,9 +40,25 @@ namespace LiveVR.UI
             return samples;
         }
 
+        /// <summary>Without an audio listener in the scene, Unity plays nothing. The camera rig normally brings one.</summary>
+        static void NeedListener()
+        {
+            foreach (var l in Object.FindObjectsByType<AudioListener>(FindObjectsSortMode.None))
+                if (l.isActiveAndEnabled) return;
+            if (Camera.main == null) return;
+            Debug.LogWarning("[LiveVR] The scene has no Audio Listener; adding one to the camera.");
+            Camera.main.gameObject.AddComponent<AudioListener>();
+        }
+
         public static void Play()
         {
             if (_source == null || AppSettings.Click == ClickLevel.Off) return;
+            NeedListener();
+            // Made anew for each click. A sound made in code can go silent for good when the headset
+            // changes its audio output, e.g. for headphones; this one is so short that it costs nothing.
+            if (_clip != null) Object.Destroy(_clip);
+            _clip = AudioClip.Create("Click", _samples.Length, 1, Rate, false);
+            _clip.SetData(_samples, 0);
             _source.PlayOneShot(_clip, AppSettings.Click == ClickLevel.Loud ? Loud : Soft);
         }
     }
