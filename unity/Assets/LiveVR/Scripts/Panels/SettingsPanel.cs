@@ -48,6 +48,8 @@ namespace LiveVR.Panels
         readonly List<Choice> _choices = new List<Choice>();
         readonly List<Setting> _sliders = new List<Setting>();
         PanelCover _cover;
+        TextMeshPro _sound; // what became of the click, after its setting was touched
+        bool _soundTouched;
 
         public override bool OnTop => true;
 
@@ -67,7 +69,14 @@ namespace LiveVR.Panels
             Slider(2, "Panel opacity", AppSettings.MinOpacity, 100, AppSettings.DefaultOpacity, " %", () => AppSettings.Opacity, v => AppSettings.Opacity = v);
             Choices(3, "Room", new[] { "Clear", "Dimmed" }, () => AppSettings.RoomDimmed ? 1 : 0, i => AppSettings.RoomDimmed = i == 1);
             Choices(4, "I press with", new[] { "Left hand", "Right hand" }, () => AppSettings.PressWithLeft ? 0 : 1, i => AppSettings.PressWithLeft = i == 0);
-            Choices(5, "Click sound", new[] { "Off", "Soft", "Loud" }, () => (int)AppSettings.Click, i => AppSettings.Click = (ClickLevel)i);
+            Choices(5, "Click sound", new[] { "Off", "Soft", "Loud" }, () => (int)AppSettings.Click, i =>
+            {
+                AppSettings.Click = (ClickLevel)i;
+                _soundTouched = true;
+                ClickSound.ReadVolume();
+            });
+            _sound = Label("", 80f, 9f, 206f, 20f, 5.8f, TextAlignmentOptions.Right);
+            _sound.color = Look.TextDim;
 
             Targets = _choices.ConvertAll(c => c.Button.Target).ToArray();
             _cover = new PanelCover(this);
@@ -143,6 +152,9 @@ namespace LiveVR.Panels
             if (Placement == null) return;
             UpdateChrome(true);
             _cover.Update(Still, dim: false);
+            string sound = _soundTouched ? ClickSound.Report() : "";
+            if (sound.Length == 0) _soundTouched = false;
+            SetText(_sound, sound);
             foreach (var c in _choices)
             {
                 var target = c.Button.Target;
