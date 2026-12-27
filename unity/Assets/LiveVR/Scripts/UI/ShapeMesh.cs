@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 
 namespace LiveVR.UI
@@ -10,6 +11,8 @@ namespace LiveVR.UI
     /// </summary>
     public static class ShapeMesh
     {
+        // Kept between runs in the Editor: a shape never changes, and one that Unity has destroyed is made again.
+        [NoAutoStaticsCleanup]
         static readonly Dictionary<string, Mesh> Cache = new Dictionary<string, Mesh>();
 
         static Mesh Cached(string key, System.Func<Mesh> make)

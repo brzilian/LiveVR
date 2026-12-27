@@ -1,7 +1,7 @@
 # Phase 0 setup and test steps
 
 You need: a Mac with Ableton Live 12, a Meta Quest 3 in developer mode, both on the
-same home Wi-Fi (5 GHz or 6 GHz), and Unity 6 on the Mac. Work through the parts
+same home Wi-Fi (5 GHz or 6 GHz), and Unity 6.7 or newer on the Mac. Work through the parts
 in order; each one ends with a check, so a problem shows up where it starts.
 
 Ports used: UDP 9000 (notes), 9002 (discovery), 9010 (Live script in), 9011 (Live script out to the headset).
@@ -86,7 +86,7 @@ measures the network leg alone, without the Quest.
 Checked against Meta's docs for the SDK v20x releases (Dec 2026). Meta moves these
 menus between releases; if one is missing, search its name in Meta's Unity docs.
 
-1. In Unity Hub, install **Unity 6** (6000.x LTS) with **Android Build Support**
+1. In Unity Hub, install **Unity 6.7 LTS** (6000.7) or newer, with **Android Build Support**
    (including OpenJDK and Android SDK & NDK).
 2. Create a project from the **Universal 3D** template.
 3. Install the **Meta XR All-in-One SDK** from the

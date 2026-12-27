@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 
 namespace LiveVR
@@ -9,7 +10,8 @@ namespace LiveVR
     /// <summary>
     /// What the settings panel changes. Remembered in the headset, the same for both workspaces.
     /// </summary>
-    public static class AppSettings
+    [AutoStaticsCleanup] // Load reads them again
+    public static partial class AppSettings
     {
         /// <summary>The three pad sizes, mm.</summary>
         public static readonly int[] PadSizes = { 36, 40, 46 };

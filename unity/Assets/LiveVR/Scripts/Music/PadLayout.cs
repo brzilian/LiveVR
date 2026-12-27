@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Unity.Scripting.LifecycleManagement;
 
 namespace LiveVR.Music
 {
@@ -24,7 +25,7 @@ namespace LiveVR.Music
     /// <summary>
     /// Which note each pad plays, and what it is called. Pads count from 0 at the bottom left,
     /// row by row upward, as on Push and Move. Notes are MIDI numbers with C3 = 60, as in Live.
-    /// Pure logic with no Unity calls, so tools/pads-check can run it.
+    /// Pure logic with no Unity calls, so tools/pads-check can run it (with a stand-in for the one attribute).
     /// </summary>
     public static class PadLayout
     {
@@ -75,6 +76,7 @@ namespace LiveVR.Music
         public static int Mod(int a, int n) => (a % n + n) % n;
 
         /// <summary>Live 12's scales, the most used first.</summary>
+        [NoAutoStaticsCleanup] // never changes
         public static readonly IReadOnlyList<(string Name, int[] Steps)> Scales = new (string, int[])[]
         {
             ("Major", new[] { 0, 2, 4, 5, 7, 9, 11 }),

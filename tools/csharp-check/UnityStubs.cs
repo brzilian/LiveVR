@@ -3,9 +3,8 @@
 #pragma warning disable
 using System;
 namespace UnityEngine {
-  public class Object { public string name; public static T[] FindObjectsByType<T>(FindObjectsSortMode m) where T:Object => null; public static void Destroy(Object o){}
+  public class Object { public string name; public static T[] FindObjectsByType<T>() where T:Object => null; public static void Destroy(Object o){}
     public static bool operator==(Object a, Object b)=>true; public static bool operator!=(Object a, Object b)=>false; public override bool Equals(object o)=>false; public override int GetHashCode()=>0; }
-  public enum FindObjectsSortMode { None }
   public class Component : Object { public GameObject gameObject; public Transform transform; public T GetComponent<T>() => default; public T GetComponentInParent<T>() => default; public T[] GetComponentsInChildren<T>() => null; }
   public class Behaviour : Component { public bool enabled; public bool isActiveAndEnabled; }
   public class MonoBehaviour : Behaviour { }
@@ -64,6 +63,11 @@ namespace UnityEngine {
   public class RangeAttribute : Attribute { public RangeAttribute(float a,float b){} }
   public class RequireComponent : Attribute { public RequireComponent(Type t){} }
   public class DefaultExecutionOrder : Attribute { public DefaultExecutionOrder(int o){} }
+}
+namespace Unity.Scripting.LifecycleManagement {
+  // Unity generates the code that resets these; here they only have to be known.
+  public sealed class AutoStaticsCleanupAttribute : Attribute {}
+  public sealed class NoAutoStaticsCleanupAttribute : Attribute {}
 }
 namespace Oculus.Interaction.Input {
   public enum Handedness { Left, Right }

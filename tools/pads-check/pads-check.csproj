@@ -12,6 +12,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Program.cs" />
+    <Compile Include="Stubs.cs" />
     <Compile Include="../../unity/Assets/LiveVR/Scripts/Music/PadLayout.cs" />
   </ItemGroup>
 </Project>

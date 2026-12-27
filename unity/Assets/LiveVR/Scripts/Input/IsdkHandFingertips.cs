@@ -134,7 +134,7 @@ namespace LiveVR.Input
         void FindHands()
         {
             // Prefer the plain Hand component; fall back to anything that implements IHand.
-            foreach (var mb in FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None))
+            foreach (var mb in FindObjectsByType<MonoBehaviour>())
             {
                 if (!(mb is IHand hand) || !mb.isActiveAndEnabled) continue;
                 bool preferred = mb is Hand;

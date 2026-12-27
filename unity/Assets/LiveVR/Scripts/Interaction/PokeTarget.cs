@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using LiveVR.Input;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 
 namespace LiveVR.Interaction
@@ -18,7 +19,7 @@ namespace LiveVR.Interaction
     ///
     /// The root transform must not be scaled; size comes from <see cref="size"/>.
     /// </summary>
-    public class PokeTarget : MonoBehaviour
+    public partial class PokeTarget : MonoBehaviour
     {
         [Tooltip("Width (x) and depth (z) of the top surface, meters.")]
         public Vector2 size = new Vector2(0.04f, 0.04f);
@@ -30,14 +31,14 @@ namespace LiveVR.Interaction
         public TapSettings tap = new TapSettings();
 
         /// <summary>Counts over all targets since start, for the readout.</summary>
-        public static int PressCount, PredictedCount, ShallowCount;
+        [AutoStaticsCleanup] public static int PressCount, PredictedCount, ShallowCount;
         /// <summary>A predicted press whose fingertip then stayed this far above the surface counts as shallow (maybe a false note), meters.</summary>
         public const float ShallowLimit = 0.008f;
 
         /// <summary>Recent early hits: how many ms each fired before the tracked finger reached the pad.</summary>
-        public static readonly RecentStats EarlyByMs = new RecentStats(40);
+        [AutoStaticsCleanup] public static RecentStats EarlyByMs { get; private set; } = new RecentStats(40);
         /// <summary>Recent hits: tracked downward fingertip speed when the note fired, m/s.</summary>
-        public static readonly RecentStats SpeedAtHit = new RecentStats(40);
+        [AutoStaticsCleanup] public static RecentStats SpeedAtHit { get; private set; } = new RecentStats(40);
 
         public Color baseColor = new Color(0.3f, 0.3f, 0.32f);
         [Tooltip("0..1 extra brightness for state shown by Live (e.g. a playing clip).")]
@@ -56,7 +57,7 @@ namespace LiveVR.Interaction
         /// because GameObject.CreatePrimitive gives built-in materials that render pink, and in
         /// one eye only, in a URP build on the Quest.
         /// </summary>
-        public static Material SharedMaterial;
+        [AutoStaticsCleanup] public static Material SharedMaterial;
 
         public event Action Pressed;
         public event Action Released;

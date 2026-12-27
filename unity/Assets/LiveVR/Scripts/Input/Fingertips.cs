@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 
 namespace LiveVR.Input
@@ -7,7 +8,8 @@ namespace LiveVR.Input
     /// The fingertips that can press pads this frame, in world space. Providers
     /// (hand tracking, test transforms) fill it early in the frame; PokeTargets read it.
     /// </summary>
-    public static class Fingertips
+    [AutoStaticsCleanup]
+    public static partial class Fingertips
     {
         public struct Tip
         {

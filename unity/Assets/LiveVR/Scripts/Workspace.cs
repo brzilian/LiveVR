@@ -1,4 +1,5 @@
 using System;
+using Unity.Scripting.LifecycleManagement;
 
 namespace LiveVR
 {
@@ -13,7 +14,8 @@ namespace LiveVR
     /// </summary>
     public enum WorkspaceKind { Perform, Produce }
 
-    public static class Workspace
+    [AutoStaticsCleanup]
+    public static partial class Workspace
     {
         static WorkspaceKind _current = WorkspaceKind.Perform;
 
