@@ -97,8 +97,8 @@ static class Program
         Check("not with the palm down", new Sim().Go(2f, But((ref PalmOpen.Reading r) => r.FacingDegrees = 80f)) < 0f);
         Check("not at the edge of the view", new Sim().Go(2f, But((ref PalmOpen.Reading r) => r.ViewDegrees = 40f)) < 0f);
         Check("not with a fist", new Sim().Go(2f, But((ref PalmOpen.Reading r) => r.Fingers = 0.1f)) < 0f);
-        Check("not 9 cm from a panel", new Sim().Go(2f, But((ref PalmOpen.Reading r) => r.PanelDistance = 0.09f)) < 0f);
-        Check("but at 11 cm", new Sim().Go(2f, But((ref PalmOpen.Reading r) => r.PanelDistance = 0.11f)) > 0f);
+        Check("not 4 cm from a panel", new Sim().Go(2f, But((ref PalmOpen.Reading r) => r.PanelDistance = 0.04f)) < 0f);
+        Check("but at 6 cm", new Sim().Go(2f, But((ref PalmOpen.Reading r) => r.PanelDistance = 0.06f)) > 0f);
         Check("not while the hand holds a fader", new Sim().Go(2f, But((ref PalmOpen.Reading r) => r.Busy = true)) < 0f);
         Check("not without a hand", new Sim().Go(2f, But((ref PalmOpen.Reading r) => r.Tracked = false)) < 0f);
 
@@ -128,6 +128,28 @@ static class Program
         Check("and it stays closed until the palm turns away", pressed.Go(3f, Facing) < 0f);
         pressed.Go(0.1f, away);
         Check("then opens again", pressed.Go(1f, Facing) > 0f);
+
+        var again = Sim.Opened();
+        again.Menu.Close();
+        again.Go(2f, Facing);
+        again.Menu.Rearm();
+        Check("closing the settings lets a palm that stayed up open it", Close(again.Go(1f, Facing), PalmOpen.OpenAfter, 2 * Dt));
+
+        PalmOpen.Reason Why(float seconds, PalmOpen.Reading r)
+        {
+            var s = new Sim();
+            s.Go(seconds, r);
+            return s.Menu.Blocked;
+        }
+        var near = But((ref PalmOpen.Reading r) => r.PanelDistance = 0.02f);
+        Check("says when a panel is in the way", Why(1f, near) == PalmOpen.Reason.NearPanel);
+        Check("but not at once", Why(0.5f, near) == PalmOpen.Reason.None);
+        Check("says when the hand holds something", Why(1f, But((ref PalmOpen.Reading r) => r.Busy = true)) == PalmOpen.Reason.Busy);
+        Check("says when the fingers are bent", Why(1f, But((ref PalmOpen.Reading r) => r.Fingers = 0.3f)) == PalmOpen.Reason.FingersBent);
+        Check("says when the palm is a little off", Why(1f, But((ref PalmOpen.Reading r) => r.FacingDegrees = 55f)) == PalmOpen.Reason.TurnedAway);
+        Check("says nothing to a palm that faces down", Why(3f, But((ref PalmOpen.Reading r) => { r.FacingDegrees = 90f; r.PanelDistance = 0.02f; })) == PalmOpen.Reason.None);
+        Check("says nothing once it is open", Why(1f, Facing) == PalmOpen.Reason.None);
+        Check("says nothing after Settings was pressed", pressed.Menu.Blocked == PalmOpen.Reason.None);
 
         // 142 x 126 mm, its edge 72 mm from the middle of the palm.
         Check("beside the hand: 143 mm", Close(PalmOpen.Reach(1f, 0f, 0.142f, 0.126f, 0.072f), 0.143f, 1e-4f));

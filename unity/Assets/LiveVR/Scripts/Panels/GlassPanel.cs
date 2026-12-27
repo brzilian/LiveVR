@@ -66,6 +66,14 @@ namespace LiveVR.Panels
         public virtual Vector3 Corner => new Vector3(Width / 2f, 0, Depth / 2f);
         /// <summary>The near left corner at full size, from the panel's origin.</summary>
         public Vector3 NearCorner => new Vector3(-Width / 2f, 0, -Depth / 2f);
+        /// <summary>How far a point in the room is from the glass as it is drawn now, meters.</summary>
+        public float DistanceTo(Vector3 point)
+        {
+            if (Glass == null) return float.MaxValue; // not built yet
+            var p = transform.InverseTransformPoint(point);
+            Vector3 at = Glass.transform.localPosition, half = Glass.transform.localScale * 0.5f;
+            return PalmOpen.Distance(p.x, p.z, p.y, at.x - half.x, at.x + half.x, at.z - half.z, at.z + half.z);
+        }
         /// <summary>1, or less while another panel has opened over this one (see <see cref="PanelCover"/>).</summary>
         public float CoverDim { get; set; } = 1f;
         /// <summary>Open here instead of at the remembered place. Set it before the panel starts.</summary>

@@ -52,14 +52,18 @@ namespace LiveVR.Interaction
     public sealed class PalmOpen
     {
         public const float OpenAfter = 0.3f, CloseAfter = 0.4f; // seconds
-        const float FacingOpen = 35f, FacingClose = 60f;        // degrees between the palm and the way to the eyes
-        const float ViewOpen = 30f, ViewClose = 45f;            // degrees off the middle of the view
+        const float FacingOpen = 45f, FacingClose = 65f;        // degrees between the palm and the way to the eyes
+        const float ViewOpen = 35f, ViewClose = 45f;            // degrees off the middle of the view
         const float FingersOpen = 0.5f;
         /// <summary>It never opens with the hand nearer than this to a panel, meters.</summary>
-        public const float ClearOfPanels = 0.10f;
+        public const float ClearOfPanels = 0.05f;
         /// <summary>The menu stands still while the pressing finger is this close.</summary>
         public const float FreezeWithin = 0.08f;
+        /// <summary>A palm held up this long without opening the menu is told why, seconds.</summary>
+        public const float ExplainAfter = 0.8f;
         const float FreezeUntil = 0.095f; // further to leave than to enter, so it doesn't jerk at the limit
+
+        public enum Reason { None, NearPanel, Busy, FingersBent, TurnedAway }
 
         public struct Reading
         {
@@ -78,10 +82,32 @@ namespace LiveVR.Interaction
         public bool IsOpen { get; private set; }
         public bool Frozen { get; private set; }
 
-        float _since = -1f, _heldAt;
+        /// <summary>What keeps the menu closed although the user seems to be asking for it.</summary>
+        public Reason Blocked { get; private set; }
+
+        float _since = -1f, _heldAt, _askingSince = -1f;
         bool _turnAwayFirst;
 
         public bool Step(float now, in Reading r)
+        {
+            bool open = Decide(now, r);
+            var why = open || _turnAwayFirst ? Reason.None : WhyNot(r);
+            if (why == Reason.None) _askingSince = -1f;
+            else if (_askingSince < 0f) _askingSince = now;
+            Blocked = why != Reason.None && now - _askingSince >= ExplainAfter ? why : Reason.None;
+            return open;
+        }
+
+        static Reason WhyNot(in Reading r)
+        {
+            if (!r.Tracked || r.FacingDegrees > FacingClose || r.ViewDegrees > ViewClose) return Reason.None; // not asking
+            if (r.Busy) return Reason.Busy;
+            if (r.PanelDistance < ClearOfPanels) return Reason.NearPanel;
+            if (r.Fingers < FingersOpen) return Reason.FingersBent;
+            return r.FacingDegrees > FacingOpen || r.ViewDegrees > ViewOpen ? Reason.TurnedAway : Reason.None;
+        }
+
+        bool Decide(float now, in Reading r)
         {
             bool wide = IsOpen || _turnAwayFirst;
             bool held = r.Tracked && r.FacingDegrees <= (wide ? FacingClose : FacingOpen) &&
@@ -114,6 +140,9 @@ namespace LiveVR.Interaction
             End();
             _turnAwayFirst = true;
         }
+
+        /// <summary>It may open again at once, for a palm that has stayed up since <see cref="Close"/>.</summary>
+        public void Rearm() => _turnAwayFirst = false;
 
         void End()
         {
