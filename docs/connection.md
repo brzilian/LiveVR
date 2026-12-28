@@ -19,6 +19,9 @@ prints after "This Mac".
 The bridge and the Live script ignore every device that isn't paired. This keeps others on your Wi-Fi out
 of your set. It doesn't encrypt anything, so it is meant for a network you trust.
 
+The panel always opens straight ahead at eye level, wherever the other panels are. It comes along with your
+head until you have looked at it for 1.5 s or reach for it, and then stays put. You can move it by its handle.
+
 ## When it drops
 
 | What | After | You see |

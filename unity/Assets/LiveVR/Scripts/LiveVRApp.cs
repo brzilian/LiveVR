@@ -351,25 +351,23 @@ namespace LiveVR
             _settings.connection = () => (_bridge.BridgeName, _watch.Shown == Missing.Nothing);
             _settings.ConnectionPressed += () =>
             {
-                var place = _settings.Placement.Here;
                 CloseSettings();
                 _menu.Rearm();
-                OpenConnection(choosing: false, place);
+                OpenConnection(choosing: false, byHand: true);
             };
             _settings.GrowIn();
         }
 
         // -- The connection ----------------------------------------------------
 
-        void OpenConnection(bool choosing, Pose? at = null)
+        void OpenConnection(bool choosing, bool byHand = false)
         {
             CloseConnection();
-            _byHand = choosing || at != null;
+            _byHand = choosing || byHand;
             _connection = OpenPanel<ConnectionPanel>("Connection");
             _connection.bridge = _bridge;
             _connection.choosing = choosing;
             _connection.missing = _watch.Shown;
-            _connection.OpenAt = at; // none: straight ahead
             _connection.Closed += () =>
             {
                 CloseConnection();

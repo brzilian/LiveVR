@@ -73,6 +73,43 @@ static class Program
         Same("a slow start isn't 'connected again'", "0.0 -, 1.2 banner Everything, 2.0 -", Watch(5f, (2f, "bridge+"), (2f, "live+")));
     }
 
+    // -- Where the panel opens -------------------------------------------------
+
+    /// <summary>Runs the head's path and tells where the panel ends up, seen from the head's last place.</summary>
+    static string Place(float seconds, Func<float, (float x, float y, float z, float yaw, float pitch)> path, float touchAt = 99f)
+    {
+        var place = new EyeLevel(0.44f);
+        (float x, float y, float z, float yaw, float pitch) h = default;
+        for (int i = 0; i <= seconds * 90f; i++)
+        {
+            float t = i / 90f, rad = MathF.PI / 180f;
+            h = path(t);
+            var gaze = new System.Numerics.Vector3(MathF.Sin(h.yaw * rad) * MathF.Cos(h.pitch * rad), MathF.Sin(h.pitch * rad), MathF.Cos(h.yaw * rad) * MathF.Cos(h.pitch * rad));
+            place.Step(t, new System.Numerics.Vector3(h.x, h.y, h.z), gaze, t >= touchAt);
+        }
+        float up = place.Position.Y - h.y;
+        float side = MathF.Atan2(place.Position.X - h.x, place.Position.Z - h.z) * 180f / MathF.PI - h.yaw;
+        return FormattableString.Invariant($"{MathF.Round(up * 100f) + 0f:0} cm up, {MathF.Round(side) + 0f:0} deg aside, {(place.Settled ? "stays" : "follows")}");
+    }
+
+    static void CheckPlace()
+    {
+        const string Front = "0 cm up, 0 deg aside, stays";
+        float Tremor(float t) => 0.001f * MathF.Sin(t * 7f);
+        Same("opens ahead at eye level", Front, Place(3f, t => (Tremor(t), 1.2f, 0, 30f, 0)));
+        Same("the headset first reports the floor", Front, Place(6f, t => t < 3f ? (0, 0, 0, 0, 0) : (0.5f, 1.2f + Tremor(t), 0.2f, 80f, 0)));
+        Same("the floor, and already trembling", Front, Place(6f, t => t < 3f ? (Tremor(t), 0, 0, 0, 0) : (0.5f, 1.2f + Tremor(t), 0.2f, 80f, 0)));
+        Same("the headset lies on a desk", "0 cm up, 0 deg aside, follows", Place(9f, t => (0, 0.75f, 0, 0, 0)));
+        // It may stop up to 4 cm and 10 degrees off: less than that isn't worth moving for.
+        string donned = Place(9f, t => t < 3f ? (0, 0.75f, 0, -60f, -40f)
+            : t < 5f ? (0, 0.75f + (t - 3f) * 0.225f, 0, -60f + (t - 3f) * 30f, -40f + (t - 3f) * 20f) : (Tremor(t), 1.2f, 0, 0, 0));
+        var off = Regex.Matches(donned, @"-?\d+");
+        Same("put on slowly, from the desk", true, donned.EndsWith("stays") && Math.Abs(int.Parse(off[0].Value)) <= 4 && Math.Abs(int.Parse(off[1].Value)) <= 10);
+        Same("looking down at first", Front, Place(6f, t => (Tremor(t), 1.2f, 0, 0, t < 3f ? -60f : 0)));
+        Same("then a look at the Mac: it stays", "0 cm up, -50 deg aside, stays", Place(6f, t => (Tremor(t), 1.2f, 0, t < 3f ? 0 : 50f, 0)));
+        Same("a finger comes near: it stays at once", "0 cm up, -50 deg aside, stays", Place(2f, t => (Tremor(t), 1.2f, 0, t < 1f ? 0 : 50f, 0), touchAt: 0.5f));
+    }
+
     // -- The real client and the real bridge ---------------------------------
 
     static readonly string Root = FindRoot();
@@ -224,6 +261,7 @@ static class Program
     static int Main()
     {
         CheckWatch();
+        CheckPlace();
         CheckPairing();
         Console.WriteLine(_failed == 0 ? "All good." : $"{_failed} failed.");
         return _failed == 0 ? 0 : 1;
