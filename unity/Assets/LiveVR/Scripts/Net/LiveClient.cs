@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Net;
+using LiveVR.Music;
 using UnityEngine;
 
 namespace LiveVR.Net
@@ -36,6 +37,7 @@ namespace LiveVR.Net
             public int Rgb;      // -1: no track in this column
             public int Arm;      // 1 armed, 0 not, -1 can't be armed
             public TrackStop Stop;
+            public bool Midi;    // its clips hold notes
             public bool Exists => Rgb >= 0 || !string.IsNullOrEmpty(Name);
         }
 
@@ -170,6 +172,21 @@ namespace LiveVR.Net
         public string ScaleName { get; private set; } = "";
         public int[] ScaleIntervals { get; private set; } = new int[0];
 
+        /// <summary>The clip that the step sequencer has open.</summary>
+        public StepClip Steps { get; } = new StepClip();
+        /// <summary>That clip's Drum Rack, like <see cref="DrumBanks"/>.</summary>
+        public SortedDictionary<int, DrumInfo[]> StepDrums { get; } = new SortedDictionary<int, DrumInfo[]>();
+        /// <summary>The sequencer waits for a press on a clip to open; the clip launcher then doesn't launch.</summary>
+        public bool PickingClip { get; set; }
+        /// <summary>A clip was pressed for the sequencer. False: it can't open that one.</summary>
+        public event Action<bool> ClipPicked;
+        /// <summary>Live reports the sequencer's clip. If this stays false, the script there is older than the sequencer.</summary>
+        public bool StepsKnown => _stepsOn && Connected && Time.unscaledTime - _lastSteps < PadsQuietAfter;
+        bool _stepsOn;
+        float _lastSteps = -100f, _nextStepsShow;
+        float _headAt, _headBeats;
+        bool _headMoves;
+
         // Older readers (the Phase 0 SpikeRig HUD and tiles).
         public string[] TrackNames { get; private set; }
         public int[] TrackColors { get; private set; }
@@ -196,7 +213,13 @@ namespace LiveVR.Net
         int _pingSeq;
         readonly Dictionary<int, long> _pings = new Dictionary<int, long>();
 
-        void Awake() { Allocate(); }
+        void Awake()
+        {
+            Allocate();
+            Steps.Send = SendStep;
+            Steps.SendLength = beats => Send("/livevr/seq/clip_length", Steps.Id, beats);
+            Steps.SendDouble = beats => Send("/livevr/seq/double", Steps.Id, beats);
+        }
 
         /// <summary>Sets the session ring size (e.g. 8 x 8) and asks the script for a fresh copy.</summary>
         public void SetRingSize(int w, int h)
@@ -288,6 +311,63 @@ namespace LiveVR.Net
         public void MovePadsTrack(int step) => Send("/livevr/pads/step", step);
         public void ArmPadsTrack() => Send("/livevr/pads/arm");
 
+        /// <summary>The step sequencer is up. Only then does the script report its clip.</summary>
+        public void ShowSteps(bool on)
+        {
+            _stepsOn = on;
+            _nextStepsShow = Time.unscaledTime + 1f;
+            if (!on) PickingClip = false;
+            Send("/livevr/seq/show", on ? 1 : 0);
+        }
+
+        void ForgetSteps()
+        {
+            Steps.Forget();
+            StepDrums.Clear();
+            _headMoves = false;
+            _lastSteps = -100f;
+        }
+
+        /// <summary>A press on a clip in the launcher: launches it, or opens it in the sequencer if that waits for one.</summary>
+        public void PressClip(int col, int row)
+        {
+            if (!PickingClip)
+            {
+                FireClip(col, row);
+                return;
+            }
+            bool can = CanPick(col, row);
+            if (can)
+            {
+                PickingClip = false;
+                Send("/livevr/seq/open", col, row);
+            }
+            ClipPicked?.Invoke(can);
+        }
+
+        /// <summary>The sequencer can open this slot, or make a clip in it.</summary>
+        public bool CanPick(int col, int row) => Tracks[col].Midi && Scenes[row].Exists;
+
+        void SendStep(StepChange change, StepNote n, float value)
+        {
+            switch (change)
+            {
+                case StepChange.Add: Send("/livevr/seq/add", Steps.Id, n.Pitch, n.Start, n.Length, n.Velocity); break;
+                case StepChange.Remove: Send("/livevr/seq/remove", Steps.Id, n.Pitch, n.Start); break;
+                case StepChange.Velocity: Send("/livevr/seq/velocity", Steps.Id, n.Pitch, n.Start, (int)value); break;
+                case StepChange.Chance: Send("/livevr/seq/chance", Steps.Id, n.Pitch, n.Start, (int)value); break;
+                case StepChange.Length: Send("/livevr/seq/length", Steps.Id, n.Pitch, n.Start, value); break;
+            }
+        }
+
+        /// <summary>Where that clip plays now, in beats from the start of its loop, run forward like <see cref="ClipProgressNow"/>. -1: it doesn't play.</summary>
+        public float StepHeadNow()
+        {
+            if (!_headMoves || !IsPlaying || !Steps.Exists || !Connected) return -1f;
+            float at = _headBeats + (Time.unscaledTime - _headAt) * Tempo / 60f, length = Steps.Length;
+            return _headBeats < length && at >= length && length > 0f ? Mathf.Repeat(at, length) : at;
+        }
+
         public void Play() => Send("/livevr/transport/play");
         public void Stop() => Send("/livevr/transport/stop");
         public void SetTempo(float bpm) => Send("/livevr/transport/tempo", bpm);
@@ -364,8 +444,10 @@ namespace LiveVR.Net
             {
                 Send("/livevr/workspace", workspace);
                 _nextPadsMode = 0f;
+                _nextStepsShow = 0f;
                 ForgetPads(); // Live may have restarted and count its ids from 1 again
             }
+            else if (!connected && _wasConnected) ForgetSteps(); // and not when it is back: the fresh copy may be here already
             _wasConnected = connected;
             // Opening a set starts the script afresh, and it then waits to be told about the pads.
             // That can be too quick to show as a lost connection; only their reports stop.
@@ -379,6 +461,13 @@ namespace LiveVR.Net
             // Ask until the script shows that mode: the message may have been lost.
             if (connected && _padsMode >= 0 && (_padsQuiet || PadsTrack.Mode != _padsMode) && now >= _nextPadsMode) SetPadsMode(_padsMode, false);
             ClipNotes.RemoveAll(n => n.To < now);
+            // As for the pads: the message may have been lost, or the script started afresh.
+            if (connected && _stepsOn && !StepsKnown && now >= _nextStepsShow)
+            {
+                ForgetSteps();
+                ShowSteps(true);
+            }
+            Steps.Update(now);
 
             if (Target == null) return;
             // Say hello until the script answers, and again if it goes quiet (e.g. Live restarted).
@@ -455,6 +544,7 @@ namespace LiveVR.Net
                         Rgb = Osc.Int(a, 2, -1),
                         Arm = Osc.Int(a, 3, -1),
                         Stop = (TrackStop)Mathf.Clamp(Osc.Int(a, 4), 0, 2),
+                        Midi = Osc.Int(a, 5) != 0,
                     };
                     TrackNames[c] = Tracks[c].Name;
                     TrackColors[c] = Tracks[c].Rgb;
@@ -533,19 +623,8 @@ namespace LiveVR.Net
                     PadsTrack = shown;
                     break;
                 case "/livevr/pads/bank":
-                {
-                    if (Osc.Int(a, 0) != _padsId || PadsTrack.Mode != _padsMode) break;
-                    var bank = new DrumInfo[DrumBank];
-                    bool any = false;
-                    for (int i = 0; i < DrumBank; i++)
-                    {
-                        bank[i] = new DrumInfo { Name = Osc.Str(a, 2 + 2 * i), Rgb = Osc.Int(a, 3 + 2 * i, -1) };
-                        any |= bank[i].Exists;
-                    }
-                    if (any) DrumBanks[Osc.Int(a, 1)] = bank;
-                    else DrumBanks.Remove(Osc.Int(a, 1));
+                    if (Osc.Int(a, 0) == _padsId && PadsTrack.Mode == _padsMode) SetBank(DrumBanks, a);
                     break;
-                }
                 case "/livevr/pads/note":
                 {
                     if (PadsTrack.Mode != _padsMode) break;
@@ -562,6 +641,40 @@ namespace LiveVR.Net
                     var steps = new int[Mathf.Max(0, a.Count - 2)];
                     for (int i = 0; i < steps.Length; i++) steps[i] = Osc.Int(a, i + 2);
                     ScaleIntervals = steps;
+                    break;
+                }
+                case "/livevr/seq/clip":
+                    _lastSteps = Time.unscaledTime;
+                    if (Osc.Int(a, 0) != Steps.Id)
+                    {
+                        StepDrums.Clear();
+                        _headMoves = false;
+                    }
+                    Steps.SetInfo(Osc.Int(a, 0), Osc.Int(a, 1, StepClip.NoClip), Osc.Str(a, 2), Osc.Int(a, 3, -1), Osc.Str(a, 4),
+                        Osc.Float(a, 5), Osc.Float(a, 6, 4f), Osc.Float(a, 7, 1f), Osc.Int(a, 8, -1), Osc.Int(a, 9, -1));
+                    break;
+                case "/livevr/seq/bank":
+                    if (Osc.Int(a, 0) == Steps.Id) SetBank(StepDrums, a);
+                    break;
+                case "/livevr/seq/head":
+                    if (Osc.Int(a, 0) != Steps.Id) break;
+                    _headBeats = Osc.Float(a, 1);
+                    _headMoves = Osc.Int(a, 2) != 0;
+                    _headAt = Time.unscaledTime;
+                    break;
+                case "/livevr/seq/notes":
+                {
+                    var notes = new StepNote[Mathf.Max(0, (a.Count - 4) / 6)];
+                    for (int i = 0; i < notes.Length; i++)
+                    {
+                        int k = 4 + 6 * i;
+                        notes[i] = new StepNote
+                        {
+                            Pitch = Osc.Int(a, k), Start = Osc.Float(a, k + 1), Length = Osc.Float(a, k + 2),
+                            Velocity = Osc.Int(a, k + 3), Chance = Osc.Int(a, k + 4), Muted = Osc.Int(a, k + 5) != 0,
+                        };
+                    }
+                    Steps.SetNotes(Osc.Int(a, 0), Osc.Int(a, 1), Osc.Int(a, 2), Osc.Int(a, 3, 1), notes);
                     break;
                 }
                 case "/livevr/scene":
@@ -609,6 +722,19 @@ namespace LiveVR.Net
                     break;
                 }
             }
+        }
+
+        static void SetBank(SortedDictionary<int, DrumInfo[]> banks, List<object> a)
+        {
+            var bank = new DrumInfo[DrumBank];
+            bool any = false;
+            for (int i = 0; i < DrumBank; i++)
+            {
+                bank[i] = new DrumInfo { Name = Osc.Str(a, 2 + 2 * i), Rgb = Osc.Int(a, 3 + 2 * i, -1) };
+                any |= bank[i].Exists;
+            }
+            if (any) banks[Osc.Int(a, 1)] = bank;
+            else banks.Remove(Osc.Int(a, 1));
         }
 
         public static Color ToColor(int rgb, float brightness = 1f)

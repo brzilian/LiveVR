@@ -114,7 +114,7 @@ def test_surface_registers_headset_reports_state_and_fires_clips():
         except socket.timeout:
             pass
         assert ("/livevr/pong", [7]) in got
-        assert ("/livevr/track", [0, "Drums", 0xFF0000, 0, 0]) in got
+        assert ("/livevr/track", [0, "Drums", 0xFF0000, 0, 0, 0]) in got
         assert ("/livevr/clip", [0, 0, 1, "Beat", 0x123456]) in got
         assert fired == [(0, 0)]
     finally:

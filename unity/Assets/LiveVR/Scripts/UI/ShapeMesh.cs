@@ -437,6 +437,61 @@ namespace LiveVR.UI
             }
         });
 
+        /// <summary>Rows of steps, some of them on.</summary>
+        public static Mesh StepsIcon(float size) => Drawn("Steps icon", size, 0f, i =>
+        {
+            for (int k = 0; k < 12; k++)
+            {
+                float x = 2.6f + 5f * (k % 4), y = 4.2f + 5.6f * (k / 4);
+                const float w = 3.8f;
+                if (k == 0 || k == 3 || k == 5 || k == 10)
+                {
+                    i.Area(x - 0.4f, y - 0.4f, x + w + 0.4f, y - 0.4f, x + w + 0.4f, y + w + 0.4f, x - 0.4f, y + w + 0.4f);
+                    continue;
+                }
+                i.Line(x, y, x + w, y, 0.9f);
+                i.Line(x, y + w, x + w, y + w, 0.9f);
+                i.Line(x, y, x, y + w, 0.9f);
+                i.Line(x + w, y, x + w, y + w, 0.9f);
+            }
+        });
+
+        /// <summary>
+        /// Fills <paramref name="mesh"/> with slanted stripes inside a rectangle that stands on z = 0,
+        /// with x = 0 in its middle.
+        /// </summary>
+        public static void StripesInto(Mesh mesh, float w, float d, float line, float gap)
+        {
+            var v = new List<Vector3>(); var t = new List<int>();
+            var shape = new List<Vector2>(); var cut = new List<Vector2>();
+            for (float at = 0f; at < w + d; at += line + gap)
+            {
+                shape.Clear();
+                shape.Add(new Vector2(0, 0)); shape.Add(new Vector2(0, d)); shape.Add(new Vector2(w, d)); shape.Add(new Vector2(w, 0));
+                CutSlant(shape, cut, at, 1f);
+                CutSlant(cut, shape, at + line, -1f);
+                int first = v.Count;
+                foreach (var p in shape) v.Add(new Vector3(p.x - w / 2f, 0, p.y));
+                for (int i = 2; i < shape.Count; i++) { t.Add(first); t.Add(first + i - 1); t.Add(first + i); }
+            }
+            Fill(mesh, v, t);
+        }
+
+        /// <summary>The part of a shape where x + y is above <paramref name="at"/>, or below it with side -1.</summary>
+        static void CutSlant(List<Vector2> shape, List<Vector2> into, float at, float side)
+        {
+            into.Clear();
+            for (int i = 0; i < shape.Count; i++)
+            {
+                Vector2 a = shape[i], b = shape[(i + 1) % shape.Count];
+                float da = (a.x + a.y - at) * side, db = (b.x + b.y - at) * side;
+                if (da >= 0f) into.Add(a);
+                if (da >= 0f == db >= 0f) continue;
+                float k = da / (da - db);
+                into.Add(new Vector2(a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k));
+            }
+        }
+
         /// <summary>A plus sign.</summary>
         public static Mesh Plus(float size, float line) => Cached($"plus{size}:{line}", () =>
         {

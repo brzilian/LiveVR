@@ -363,6 +363,12 @@ namespace LiveVR.UI
             return true;
         }
 
+        /// <summary>Forgets where these panels were put in this workspace. Call before they are made.</summary>
+        public static void ForgetPlaces(string workspace, params string[] panelIds)
+        {
+            foreach (string id in panelIds) PlayerPrefs.DeleteKey($"LiveVR.Panel.{id}.{workspace}");
+        }
+
         [ContextMenu("Forget saved place")]
         public void ForgetPlace()
         {

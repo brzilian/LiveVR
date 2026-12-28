@@ -1,0 +1,15 @@
+/home/user/livevr/tools/steps-check/bin/Debug/net8.0/steps-check
+/home/user/livevr/tools/steps-check/bin/Debug/net8.0/steps-check.deps.json
+/home/user/livevr/tools/steps-check/bin/Debug/net8.0/steps-check.runtimeconfig.json
+/home/user/livevr/tools/steps-check/bin/Debug/net8.0/steps-check.dll
+/home/user/livevr/tools/steps-check/bin/Debug/net8.0/steps-check.pdb
+/home/user/livevr/tools/steps-check/obj/Debug/net8.0/steps-check.GeneratedMSBuildEditorConfig.editorconfig
+/home/user/livevr/tools/steps-check/obj/Debug/net8.0/steps-check.AssemblyInfoInputs.cache
+/home/user/livevr/tools/steps-check/obj/Debug/net8.0/steps-check.AssemblyInfo.cs
+/home/user/livevr/tools/steps-check/obj/Debug/net8.0/steps-check.csproj.CoreCompileInputs.cache
+/home/user/livevr/tools/steps-check/obj/Debug/net8.0/steps-check.sourcelink.json
+/home/user/livevr/tools/steps-check/obj/Debug/net8.0/steps-check.dll
+/home/user/livevr/tools/steps-check/obj/Debug/net8.0/refint/steps-check.dll
+/home/user/livevr/tools/steps-check/obj/Debug/net8.0/steps-check.pdb
+/home/user/livevr/tools/steps-check/obj/Debug/net8.0/steps-check.genruntimeconfig.cache
+/home/user/livevr/tools/steps-check/obj/Debug/net8.0/ref/steps-check.dll

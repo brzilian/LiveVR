@@ -102,7 +102,7 @@ namespace LiveVR.Panels
         /// <summary>Not being carried, shown or hidden: a panel on the move would drag its own faders.</summary>
         protected bool Still => !_moving && !_startHidden && _size == 1f && Placement != null && !Placement.IsGrabbed;
 
-        void OnEnable() => All.Add(this);
+        protected virtual void OnEnable() => All.Add(this);
 
         protected virtual void OnDisable() => All.Remove(this);
 

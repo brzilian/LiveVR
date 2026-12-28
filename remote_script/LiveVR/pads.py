@@ -73,6 +73,12 @@ def playing_clip(track):
     return clip if clip is not None and getattr(clip, "is_midi_clip", False) else None
 
 
+def scale_info(song):
+    """[root, name, interval, ...] of the set's scale. Empty before Live 12."""
+    intervals = [int(i) for i in getattr(song, "scale_intervals", ())]
+    return [int(song.root_note), str(song.scale_name)] + intervals if intervals else []
+
+
 class PadsMirror:
     """The pads' track for each mode, and what was last sent about it."""
 
@@ -181,11 +187,9 @@ class PadsMirror:
                 if self._changed(base, bank):
                     yield "/livevr/pads/bank", [self._id, base] + bank
 
-        intervals = [int(i) for i in getattr(song, "scale_intervals", ())]  # Live 12 and later
-        if intervals:
-            scale = [int(song.root_note), str(song.scale_name)] + intervals
-            if self._changed("scale", scale):
-                yield "/livevr/scale", scale
+        scale = scale_info(song)
+        if scale and self._changed("scale", scale):
+            yield "/livevr/scale", scale
 
     def notes(self, song):
         """Yield /livevr/pads/note for each note the playing clip will start soon, once each."""

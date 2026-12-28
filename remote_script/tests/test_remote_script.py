@@ -66,7 +66,7 @@ def test_mirror_sends_everything_once_then_only_changes():
 def test_mirror_window_past_the_last_track_reports_empty():
     m = SetMirror(3, 1)
     msgs = list(m.diff(make_song()))
-    assert ("/livevr/track", [2, "", -1, -1, 0]) in msgs
+    assert ("/livevr/track", [2, "", -1, -1, 0, 0]) in msgs
     assert ("/livevr/clip", [2, 0, EMPTY, "", -1]) in msgs
 
 
@@ -87,11 +87,11 @@ def test_track_reports_arm_and_stop_state():
     t0 = song.visible_tracks[0]
     t0.arm, t0.can_be_armed, t0.playing_slot_index, t0.fired_slot_index = True, True, 0, -1
     m = SetMirror(2, 2)
-    assert ("/livevr/track", [0, "Drums", 0xFF0000, 1, TRACK_PLAYING]) in list(m.diff(song))
+    assert ("/livevr/track", [0, "Drums", 0xFF0000, 1, TRACK_PLAYING, 0]) in list(m.diff(song))
     t0.fired_slot_index = -2  # stop queued
-    assert ("/livevr/track", [0, "Drums", 0xFF0000, 1, TRACK_STOPPING]) in list(m.diff(song))
+    assert ("/livevr/track", [0, "Drums", 0xFF0000, 1, TRACK_STOPPING, 0]) in list(m.diff(song))
     t0.can_be_armed = False  # a group track
-    assert ("/livevr/track", [0, "Drums", 0xFF0000, -1, TRACK_STOPPING]) in list(m.diff(song))
+    assert ("/livevr/track", [0, "Drums", 0xFF0000, -1, TRACK_STOPPING, 0]) in list(m.diff(song))
 
 
 def test_scenes_report_name_color_and_queued():

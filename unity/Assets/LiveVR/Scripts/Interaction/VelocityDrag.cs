@@ -4,7 +4,8 @@ namespace LiveVR.Interaction
 {
     /// <summary>
     /// Sets a pad's velocity: press the pad and drag up or down, the same gesture as a fader.
-    /// It lies over the pad and draws nothing; the pad shows the number.
+    /// It lies over the pad and draws nothing; the pad shows the number. The sequencer's steps
+    /// use it too, also for chance, and sideways for length.
     /// </summary>
     public class VelocityDrag : TouchSlider
     {
