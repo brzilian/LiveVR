@@ -16,7 +16,9 @@ tools/slider-check/obj/
 tools/hover-check/bin/
 tools/hover-check/obj/
 tools/pads-check/bin/
+tools/steps-check/bin/
 tools/pads-check/obj/
+tools/steps-check/obj/
 tools/transport-check/bin/
 tools/reconnect-check/bin/
 tools/transport-check/obj/
