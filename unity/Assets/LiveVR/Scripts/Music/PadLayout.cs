@@ -46,7 +46,7 @@ namespace LiveVR.Music
         }
 
         /// <summary>Semitones from the root to the n-th note up the scale, counting the root as 0.</summary>
-        static int Degree(MusicKey key, int n) => 12 * (n / key.Steps.Length) + key.Steps[n % key.Steps.Length];
+        public static int Degree(MusicKey key, int n) => 12 * (n / key.Steps.Length) + key.Steps[n % key.Steps.Length];
 
         static readonly string[] Names = { "C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B" };
         const string Letters = "CDEFGAB";

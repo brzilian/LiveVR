@@ -26,6 +26,7 @@ namespace LiveVR.Panels
         {
             public GlassPanel Panel;
             public string Id, Label;
+            public bool HiddenAtFirst;
             public Mesh Icon;
             public PanelButton Button;
             public MeshRenderer Bar, Outline, Rim;
@@ -38,19 +39,32 @@ namespace LiveVR.Panels
 
         readonly List<Item> _items = new List<Item>();
 
-        /// <summary>Adds a panel's icon. Call before the dock starts. Hides the panel if it was hidden last time.</summary>
-        public void Add(GlassPanel panel, string id, string label, Mesh icon)
+        /// <summary>
+        /// Adds a panel's icon. Call before the dock starts. Hides the panel if it was hidden last time,
+        /// or if it is to be hidden until it is first asked for.
+        /// </summary>
+        public void Add(GlassPanel panel, string id, string label, Mesh icon, bool hiddenAtFirst = false)
         {
-            _items.Add(new Item { Panel = panel, Id = id, Label = label, Icon = icon });
-            if (PlayerPrefs.GetString(Key(id), "") == "1") panel.StartHidden();
+            var item = new Item { Panel = panel, Id = id, Label = label, Icon = icon, HiddenAtFirst = hiddenAtFirst };
+            _items.Add(item);
+            if (WasHidden(item)) panel.StartHidden();
+        }
+
+        bool WasHidden(Item item)
+        {
+            string saved = PlayerPrefs.GetString(Key(item.Id), "");
+            return saved == "" ? item.HiddenAtFirst : saved == "1";
         }
 
         /// <summary>The panel was rebuilt: its icon now stands for the new one.</summary>
         public void Replace(string id, GlassPanel panel)
         {
             foreach (var item in _items)
-                if (item.Id == id) item.Panel = panel;
-            if (PlayerPrefs.GetString(Key(id), "") == "1") panel.StartHidden();
+            {
+                if (item.Id != id) continue;
+                item.Panel = panel;
+                if (WasHidden(item)) panel.StartHidden();
+            }
         }
 
         string Key(string id) => $"LiveVR.Dock.Hidden.{id}.{(workspace == WorkspaceKind.Perform ? "perform" : "produce")}";
@@ -92,7 +106,7 @@ namespace LiveVR.Panels
         {
             bool show = !item.Panel.Shown;
             item.Panel.SetShown(show, item.Button.transform);
-            PlayerPrefs.SetString(Key(item.Id), show ? "" : "1");
+            PlayerPrefs.SetString(Key(item.Id), show ? "0" : "1");
             PlayerPrefs.Save();
         }
 

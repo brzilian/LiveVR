@@ -14,7 +14,7 @@ namespace LiveVR
     ///
     /// The first time it opens only the connection panel, to pair with the Mac. After that it
     /// connects to the bridge and the LiveVR Remote Script by itself, and opens the workspace's
-    /// panels: the clip launcher, the mixer, the device macros, the pads and the transport bar, and the
+    /// panels: the clip launcher, the mixer, the device macros, the pads, the transport bar, in Produce the step sequencer, and the
     /// dock that hides them. The palm menu switches between the two workspaces and opens the settings.
     /// Use it instead of SpikeRig (turn the SpikeRig GameObject off, or use another scene):
     /// both open the same network ports.
@@ -35,6 +35,8 @@ namespace LiveVR
         public bool showMacros = true;
         [Tooltip("Drum and note pads.")]
         public bool showPads = true;
+        [Tooltip("The step sequencer. Only in Produce, straight ahead; the clips are then on its right.")]
+        public bool showSequencer = true;
         [Tooltip("The transport bar: play, stop, tempo, and behind More recording, overdub, metronome, tap, undo and launch quantization.")]
         public bool showTransport = true;
         [Tooltip("The dock: an icon per panel that hides it or brings it back.")]
@@ -73,6 +75,7 @@ namespace LiveVR
         MixerPanel _mixer;
         MacrosPanel _macros;
         PadsPanel _pads;
+        SequencerPanel _sequencer;
         TransportPanel _transport;
         DockPanel _dock;
         PalmMenu _menu;
@@ -207,13 +210,23 @@ namespace LiveVR
         void BuildPanels()
         {
             _built = workspace;
-            if (showClipLauncher) _clips = OpenPanel<ClipLauncherPanel>("Clip launcher");
+            if (showSequencer && workspace == WorkspaceKind.Produce)
+            {
+                MakeRoomForSequencer();
+                _sequencer = OpenPanel<SequencerPanel>("Sequencer");
+            }
+            if (showClipLauncher)
+            {
+                _clips = OpenPanel<ClipLauncherPanel>("Clip launcher");
+                _clips.rightOf = _sequencer;
+                if (_sequencer != null) _sequencer.clips = _clips;
+            }
             if (showMixer)
             {
                 _mixer = OpenPanel<MixerPanel>("Mixer");
                 _mixer.showPan = mixerPan;
                 _mixer.compact = compactMixer;
-                _mixer.leftOf = _clips;
+                _mixer.leftOf = _sequencer != null ? (GlassPanel)_sequencer : _clips;
             }
             if (showMacros)
             {
@@ -229,7 +242,8 @@ namespace LiveVR
 
             if (showTransport) _transport = OpenPanel<TransportPanel>("Transport");
 
-            GlassPanel panel = _clips;
+            GlassPanel panel = _sequencer;
+            if (panel == null) panel = _clips;
             if (panel == null) panel = _mixer;
             if (panel == null) panel = _macros;
             if (panel == null) panel = _pads;
@@ -241,8 +255,9 @@ namespace LiveVR
                 _dock.explainMenu = showPalmMenu;
                 if (_mixer != null) _dock.Add(_mixer, "Mixer", "Mixer", ShapeMesh.MixerIcon(DockPanel.IconSize));
                 if (_clips != null) _dock.Add(_clips, "ClipLauncher", "Session", ShapeMesh.SessionIcon(DockPanel.IconSize));
+                if (_sequencer != null) _dock.Add(_sequencer, "Sequencer", "Steps", ShapeMesh.StepsIcon(DockPanel.IconSize));
                 if (_macros != null) _dock.Add(_macros, "Macros", "Macros", ShapeMesh.MacrosIcon(DockPanel.IconSize));
-                if (_pads != null) _dock.Add(_pads, "Pads", "Pads", ShapeMesh.PadsIcon(DockPanel.IconSize));
+                if (_pads != null) _dock.Add(_pads, "Pads", "Pads", ShapeMesh.PadsIcon(DockPanel.IconSize), hiddenAtFirst: _sequencer != null);
                 if (_transport != null) _dock.Add(_transport, "Transport", "Transport", ShapeMesh.TransportIcon(DockPanel.IconSize));
             }
 
@@ -259,6 +274,19 @@ namespace LiveVR
             }
         }
 
+        /// <summary>
+        /// The sequencer goes where the clips were. A place saved before there was one would lie
+        /// under it, so the first time the panels of Produce start from the new layout.
+        /// </summary>
+        void MakeRoomForSequencer()
+        {
+            const string made = "LiveVR.Sequencer.RoomMade";
+            if (PlayerPrefs.GetString(made, "") == "1") return;
+            PanelPlacement.ForgetPlaces(Workspace.Id, "ClipLauncher", "Mixer", "Macros", "Pads", "Dock", "Transport");
+            PlayerPrefs.SetString(made, "1");
+            PlayerPrefs.Save();
+        }
+
         PadsPanel OpenPads()
         {
             var pads = OpenPanel<PadsPanel>("Pads");
@@ -272,6 +300,7 @@ namespace LiveVR
         /// <summary>The workspace's panels. The settings aren't among them: they stay open through a switch.</summary>
         IEnumerable<GlassPanel> Panels()
         {
+            if (_sequencer != null) yield return _sequencer;
             if (_clips != null) yield return _clips;
             if (_mixer != null) yield return _mixer;
             if (_macros != null) yield return _macros;
@@ -297,6 +326,7 @@ namespace LiveVR
             if (Time.unscaledTime < _swapAt) return;
             _swapAt = -1f;
             foreach (var p in Panels()) TakeDown(p);
+            _sequencer = null;
             _clips = null;
             _mixer = null;
             _macros = null;
@@ -452,6 +482,11 @@ namespace LiveVR
         void Update()
         {
             if (_clips != null) _clips.pressDepth = pressDepthMm / 1000f;
+            if (_sequencer != null)
+            {
+                _sequencer.pressDepth = pressDepthMm / 1000f;
+                _sequencer.slowGain = faderSlowGain;
+            }
             if (_mixer != null)
             {
                 _mixer.pressDepth = pressDepthMm / 1000f;

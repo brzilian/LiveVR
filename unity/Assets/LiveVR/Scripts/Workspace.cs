@@ -6,7 +6,7 @@ namespace LiveVR
     /// <summary>
     /// The two workspaces from the spec. Perform is for playing live: large targets and
     /// editing actions locked (delete, duplicate, quantize, clip length; WSP-2). Produce is
-    /// for building tracks: denser panels and editing tools.
+    /// for building tracks: denser panels and editing tools, such as the step sequencer.
     ///
     /// Panels read <see cref="EditingLocked"/> before offering an editing action, and the
     /// Remote Script refuses editing commands in Perform too, so a lock can't be skipped.

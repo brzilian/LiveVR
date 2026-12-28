@@ -15,5 +15,6 @@
     <Compile Include="Program.cs" />
     <Compile Include="Stubs.cs" />
     <Compile Include="../../unity/Assets/LiveVR/Scripts/Net/*.cs" />
+    <Compile Include="../../unity/Assets/LiveVR/Scripts/Music/StepClip.cs" />
   </ItemGroup>
 </Project>

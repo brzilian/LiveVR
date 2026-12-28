@@ -37,6 +37,17 @@ Messages in (UDP 9010):
   /livevr/pads/mode     i mode i arm                   the pads play 0 drums or 1 notes; arm 1 arms their track
   /livevr/pads/step     i step                         the pads' next (1) or previous (-1) track that fits; arms it
   /livevr/pads/arm                                     arm the pads' track
+  /livevr/seq/show      i on                           the step sequencer is open; until then nothing is sent for it
+  /livevr/seq/open      i col i row                    open this slot's MIDI clip in it, without launching it;
+                                                       an empty slot on a MIDI track gets a clip of one bar
+  /livevr/seq/add       i id i pitch f start f length i velocity
+  /livevr/seq/remove    i id i pitch f start
+  /livevr/seq/velocity  i id i pitch f start i value   1..127
+  /livevr/seq/chance    i id i pitch f start i percent
+  /livevr/seq/length    i id i pitch f start f beats   ends at the next note of that pitch at the latest
+  /livevr/seq/clip_length  i id f beats                notes past the end are kept
+  /livevr/seq/double    i id f beats                   twice as long, notes copied; ignored unless it is this long now
+      id is the open clip's, from /livevr/seq/clip. Times are beats from the start of the clip's loop.
 
 Messages out (to the headset, default UDP 9011):
   /livevr/ring i width i height i track_offset i scene_offset i num_tracks i num_scenes
@@ -46,7 +57,8 @@ Messages out (to the headset, default UDP 9011):
       clip: 0 idle 1 recording a new clip 2 about to; armed: some track can record.
       Tempo, playing and transport are sent again every second.
   /livevr/position i bar i beat i sixteenth            counted from 1, in the set's time signature
-  /livevr/track i col s name i rgb i arm i stop      arm: 1 on 0 off -1 can't; stop: 0 idle 1 playing 2 stopping
+  /livevr/track i col s name i rgb i arm i stop i midi
+      arm: 1 on 0 off -1 can't; stop: 0 idle 1 playing 2 stopping; midi 1: its clips hold notes
   /livevr/scene i row s name i rgb i state           state: 0 idle 1 queued -1 no scene
   /livevr/clip  i col i row i state s name i rgb      state: 0 empty 1 stopped 2 queued 3 playing 4 recording
   /livevr/clip/progress i col i row f fraction f loop_beats   playing clips only
@@ -60,7 +72,13 @@ Messages out (to the headset, default UDP 9011):
   /livevr/pads/bank  i id i lowest_note (s name i rgb) x 16     rgb -1: an empty pad
   /livevr/pads/note  i note f delay f length           Live is about to play this; times in beats
   /livevr/scale i root s name i interval ...           the set's scale; pads and scale are sent only
-      after /livevr/pads/mode, and again every second
+      after /livevr/pads/mode, and again every second (the scale after /livevr/seq/show too)
+  /livevr/seq/clip  i id i kind s track i rgb s clip f length f bar f beat i track_index i scene_index
+      kind: 0 drums 1 notes -1 no clip is open. Length, bar and beat (of its time signature) in beats
+  /livevr/seq/bank  i id i lowest_note (s name i rgb) x 16     as for the pads
+  /livevr/seq/head  i id f position i playing
+  /livevr/seq/notes i id i block i part i parts (i pitch f start f length i velocity i chance i muted) ...
+      a block is 4 beats; one with many notes comes in parts
   /livevr/pong  i seq
 """
 
@@ -74,6 +92,7 @@ from ableton.v2.control_surface import ControlSurface
 from . import osc
 from .pairing import is_paired
 from .pads import PadsMirror
+from .sequencer import SequencerMirror
 from .state import SetMirror, rack_beside, rack_macros
 
 LISTEN_PORT = 9010
@@ -85,11 +104,15 @@ QUANTIZATIONS = 14
 PADS_EVERY_TICKS = 3      # a Drum Rack has 128 pads to look through
 PADS_REFRESH_LOOKS = 4    # about a second
 
-# Editing commands the Perform workspace locks (spec WSP-2). None are implemented yet;
-# the guard is here so they can't slip through when they are.
+# Editing commands the Perform workspace locks (spec WSP-2). The four for whole clips aren't
+# implemented yet; they are here so they can't slip through when they are.
 EDIT_COMMANDS = frozenset([
     "/livevr/clip/delete", "/livevr/clip/duplicate", "/livevr/clip/quantize", "/livevr/clip/length",
+    "/livevr/seq/open", "/livevr/seq/add", "/livevr/seq/remove", "/livevr/seq/velocity", "/livevr/seq/chance",
+    "/livevr/seq/length", "/livevr/seq/clip_length", "/livevr/seq/double",
 ])
+# These don't make Live select another clip. After any other, the sequencer stays on its clip for a moment.
+QUIET_COMMANDS = ("/livevr/hello", "/livevr/ping", "/livevr/workspace", "/livevr/seq/", "/livevr/mixer/", "/livevr/macro/")
 
 logger = logging.getLogger("livevr")
 
@@ -112,6 +135,8 @@ class LiveVRSurface(ControlSurface):
         self._pads = PadsMirror()
         self._pads_error = None
         self._pads_ticks = 0
+        self._seq = SequencerMirror()
+        self._seq_error = None
         self._sock = None
         try:
             self._sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -189,6 +214,7 @@ class LiveVRSurface(ControlSurface):
         self._push_mixer(song)
         self._push_macros(song)
         self._push_pads(song)
+        self._push_sequencer(song)
         self._update_highlight()
         beat = self._mirror.beat(song)
         if beat is not None:
@@ -241,6 +267,18 @@ class LiveVRSurface(ControlSurface):
             if str(exc) != self._pads_error:
                 self._pads_error = str(exc)
                 logger.exception("Could not read the pads' track")
+
+    def _push_sequencer(self, song):
+        try:
+            for address, args in self._seq.diff(song):
+                self._send(address, args)
+        except Exception as exc:
+            self._report_sequencer(exc, "read")
+
+    def _report_sequencer(self, exc, doing):
+        if str(exc) != self._seq_error:
+            self._seq_error = str(exc)
+            logger.exception("Could not %s the sequencer's clip", doing)
 
     def _update_highlight(self):
         """Draw the session ring box in Live's Session view (spec SES-5)."""
@@ -301,6 +339,8 @@ class LiveVRSurface(ControlSurface):
         if address in EDIT_COMMANDS and self._workspace == "perform":
             logger.info("Refused %s: editing is locked in Perform", address)
             return
+        if not address.startswith(QUIET_COMMANDS):
+            self._seq.hold()
         if address == "/livevr/hello":
             reply_port = int(args[0]) if args else DEFAULT_REPLY_PORT
             if len(args) >= 3:
@@ -309,6 +349,7 @@ class LiveVRSurface(ControlSurface):
             self._headset = (addr[0], reply_port)
             self._mirror.reset()
             self._pads.reset()
+            self._seq.reset()
             self._highlight = None
             logger.info("Headset registered at %s:%d", *self._headset)
             self.show_message("LiveVR: headset connected (%s)" % addr[0])
@@ -349,6 +390,8 @@ class LiveVRSurface(ControlSurface):
                 song.view.select_device(found[1])
         elif address.startswith("/livevr/pads/"):
             self._handle_pads(song, address[len("/livevr/pads/"):], [int(a) for a in args])
+        elif address.startswith("/livevr/seq/") and args:
+            self._handle_sequencer(song, address[len("/livevr/seq/"):], args)
         elif address == "/livevr/workspace":
             name = str(args[0]).lower() if args else "perform"
             self._workspace = "produce" if name == "produce" else "perform"
@@ -437,6 +480,25 @@ class LiveVRSurface(ControlSurface):
         elif what == "arm":
             self._pads.arm(song, set_arm)
         self._pads_ticks = 0  # show the change on this tick
+
+    def _handle_sequencer(self, song, what, args):
+        # Live refuses some changes, e.g. on a frozen track. That must not hold up the other messages.
+        try:
+            if what == "show":
+                self._seq.show(song, bool(args[0]))
+            elif what == "open" and len(args) >= 2:
+                track, slot = self._track(song, int(args[0])), self._slot(song, int(args[0]), int(args[1]))
+                if slot is not None:
+                    self._seq.open(song, track, slot)
+            else:
+                self._seq.edit(song, what, args, self._make_note)
+        except Exception as exc:
+            self._report_sequencer(exc, "change")
+
+    @staticmethod
+    def _make_note(pitch, start, duration, velocity):
+        from Live.Clip import MidiNoteSpecification  # only Live has it
+        return MidiNoteSpecification(pitch=pitch, start_time=start, duration=duration, velocity=velocity)
 
     def _set_macro(self, rack_id, index, value):
         # The id guards a drag that outlives its rack: Live's selection may just have changed.

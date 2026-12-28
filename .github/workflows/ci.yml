@@ -20,6 +20,7 @@ jobs:
       - run: dotnet run --project tools/slider-check
       - run: dotnet run --project tools/hover-check
       - run: dotnet run --project tools/pads-check
+      - run: dotnet run --project tools/steps-check
       - run: dotnet run --project tools/carry-check
       - run: dotnet run --project tools/transport-check
       - run: dotnet run --project tools/palm-check

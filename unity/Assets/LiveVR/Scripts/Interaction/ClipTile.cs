@@ -35,7 +35,7 @@ namespace LiveVR.Interaction
         void Awake()
         {
             _target = GetComponent<PokeTarget>();
-            _target.Pressed += () => live?.FireClip(column, row);
+            _target.Pressed += () => live?.PressClip(column, row);
         }
 
         void Start()
@@ -104,7 +104,11 @@ namespace LiveVR.Interaction
                     dot = true;
                     break;
             }
-            if (_target.IsHovered) { outline = true; outlineColor = Look.Cyan; } // hover: cyan rim, never a clip state
+            bool pick = live.PickingClip && live.CanPick(column, row);
+            if (pick) plus = info.State == LiveClient.ClipState.Empty; // a press makes a new clip here
+            if (_target.IsHovered || pick) { outline = true; outlineColor = pick && _target.IsHovered ? Color.white : Look.Cyan; } // hover: cyan rim, never a clip state
+            else if (InSequencer && info.State != LiveClient.ClipState.Queued) { outline = true; outlineColor = Color.white; }
+            if (live.PickingClip && !pick) color *= 0.5f;
             color.a = 1f;
             _target.showBody = body;
             _target.baseColor = color * dim;
@@ -115,7 +119,7 @@ namespace LiveVR.Interaction
             Show(_outline, outline, outlineColor * dim);
             Show(_play, play, ink * dim);
             Show(_dot, dot, Color.white * dim);
-            Show(_plus, plus, (_target.IsHovered ? Look.Cyan : Look.Outline) * dim);
+            Show(_plus, plus, (_target.IsHovered || pick ? Look.Cyan : Look.Outline) * dim);
             Show(_ringBack, ring, Color.Lerp(color, ink, 0.3f) * dim);
             Show(_ring, ring, ink * dim);
             if (ring)
@@ -134,6 +138,10 @@ namespace LiveVR.Interaction
                 _name.color = ink * dim;
             }
         }
+
+        /// <summary>The step sequencer has this clip open.</summary>
+        bool InSequencer => live.StepsKnown && live.Steps.Exists
+            && live.Steps.TrackIndex == live.TrackOffset + column && live.Steps.SceneIndex == live.SceneOffset + row;
 
         bool BeatBlink()
         {

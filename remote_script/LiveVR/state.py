@@ -274,14 +274,15 @@ class SetMirror:
         for col in range(self.width):
             t = self.track_offset + col
             if t >= len(tracks):
-                if self._changed(("track", col), ("", NO_COLOR, -1, TRACK_IDLE)):
-                    yield "/livevr/track", [col, "", NO_COLOR, -1, TRACK_IDLE]
+                if self._changed(("track", col), ("", NO_COLOR, -1, TRACK_IDLE, 0)):
+                    yield "/livevr/track", [col, "", NO_COLOR, -1, TRACK_IDLE, 0]
                 for row in range(self.height):
                     if self._changed(("clip", col, row), (EMPTY, "", NO_COLOR)):
                         yield "/livevr/clip", [col, row, EMPTY, "", NO_COLOR]
                 continue
             track = tracks[t]
-            info = (track.name, int(track.color), track_arm(track), track_stop_state(track))
+            info = (track.name, int(track.color), track_arm(track), track_stop_state(track),
+                    int(bool(getattr(track, "has_midi_input", False))))
             if self._changed(("track", col), info):
                 yield "/livevr/track", [col] + list(info)
             slots = list(track.clip_slots)
