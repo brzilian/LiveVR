@@ -23,7 +23,8 @@ namespace LiveVR.Panels
     /// Tap a clip to launch it with Live's launch quantization, tap a scene to launch the
     /// row, tap a track's stop button to stop it. The arrows move the window by one track
     /// or scene, the double arrows by a bank of eight. Live draws the same window as a
-    /// colored box in its Session view.
+    /// colored box in its Session view. In Produce the editing actions stand left of the clips
+    /// (see <see cref="EditColumn"/>); while one is lit, a press on a clip or a scene edits it.
     ///
     /// The panel lies in its local XZ plane, tile tops at y = 0 facing +Y, scenes running
     /// from the far edge (+Z) toward you, like Live's Session view read top to bottom.
@@ -41,6 +42,8 @@ namespace LiveVR.Panels
         PanelButton[] _scenes;
         TextMeshPro[] _sceneNames;
         PanelButton _stopAll;
+        EditColumn _edit; // only in Produce
+        MeshRenderer[] _sceneOutlines, _sceneFills;
 
         void Start()
         {
@@ -49,15 +52,18 @@ namespace LiveVR.Panels
             float pitchX = S.ClipW + S.ClipGap, pitchZ = S.ClipD + S.ClipGap;
             float gridW = cols * pitchX + SceneGapExtra + S.ClipW;   // tracks + scene column
             float gridD = rows * S.ClipD + (rows - 1) * S.ClipGap;
-            Width = gridW + 2 * Pad;
+            bool editing = workspace == WorkspaceKind.Produce;
+            float room = editing ? EditColumn.Room : 0f;
+            Width = gridW + 2 * Pad + room;
             Depth = TopPad + TitleRow + 0.006f + HeaderRow + 0.004f + gridD + S.ClipGap + S.Button + S.ClipGap + S.Button + BottomPad;
 
-            float left = -Width / 2f + Pad;
+            float edge = -Width / 2f + Pad, left = edge + room;
             float colX(int c) => left + S.ClipW / 2f + c * pitchX;
             float sceneX = left + cols * pitchX + SceneGapExtra + S.ClipW / 2f;
             float z = Depth / 2f - TopPad; // running cursor from the far edge toward the user
 
-            z = BuildChrome("Session", left, z);
+            z = BuildChrome("Session", edge, z);
+            if (editing) _edit = new EditColumn(this, live, new Vector2(Width, Depth));
 
             // Track names in their color, with a thin color bar.
             float headerZ = z - HeaderRow / 2f;
@@ -81,6 +87,8 @@ namespace LiveVR.Panels
             _tileTargets = new PokeTarget[cols, rows];
             _scenes = new PanelButton[rows];
             _sceneNames = new TextMeshPro[rows];
+            _sceneOutlines = new MeshRenderer[rows];
+            _sceneFills = new MeshRenderer[rows];
             for (int r = 0; r < rows; r++)
             {
                 float rz = z - S.ClipD / 2f - r * pitchZ;
@@ -101,6 +109,11 @@ namespace LiveVR.Panels
                     tile.column = c;
                     tile.row = r;
                     tile.capHeight = S.LabelCap * 0.7f;
+                    if (_edit != null)
+                    {
+                        tile.Taken = _edit.TakesClip;
+                        target.Released += () => _edit.LetGo(tile.column, tile.row);
+                    }
                     _tiles[c, r] = tile;
                     _tileTargets[c, r] = target;
                 }
@@ -108,7 +121,17 @@ namespace LiveVR.Panels
                 var scene = PanelButton.Create(transform, $"Scene {r}", new Vector3(sceneX, 0, rz), new Vector2(S.ClipW, S.ClipD));
                 scene.Target.thickness = TileThickness;
                 scene.WithIcon(ShapeMesh.Triangle(0.0055f, new Vector2(1, 0)), new Vector3(-S.ClipW / 2f + 0.0065f, 0, -S.ClipD / 2f + 0.0065f));
-                scene.Clicked += () => live.FireScene(row);
+                scene.Clicked += () =>
+                {
+                    if (_edit == null || !_edit.TakesScene(row)) live.FireScene(row);
+                };
+                if (_edit != null)
+                {
+                    scene.Target.Released += () => _edit.LetGo(-1, row);
+                    _sceneFills[r] = Look.HoldFill(scene.Target.Face);
+                    _sceneOutlines[r] = Look.Shape(scene.Target.Face, "Outline", ShapeMesh.Frame(S.ClipW, S.ClipD, 0.0012f), Look.Cyan, 0.0005f);
+                    _sceneOutlines[r].enabled = false;
+                }
                 _scenes[r] = scene;
                 _sceneNames[r] = Look.Label(scene.Target.Face, "Name", new Vector3(0.001f, 0, S.ClipD / 2f - 0.0065f),
                     new Vector2(S.ClipW - 0.005f, 0.008f), S.LabelCap * 0.7f, TextAlignmentOptions.Left, Look.Text);
@@ -154,9 +177,16 @@ namespace LiveVR.Panels
             foreach (var b in _stops) all.Add(b.Target);
             all.Add(_stopAll.Target);
             foreach (var n in Nav) all.Add(n.button.Target);
+            if (_edit != null) all.AddRange(_edit.Targets);
             Targets = all.ToArray();
 
             AddPlacement("ClipLauncher");
+        }
+
+        protected override void OnDisable()
+        {
+            base.OnDisable();
+            _edit?.Stop();
         }
 
         void Update()
@@ -164,6 +194,9 @@ namespace LiveVR.Panels
             if (_tiles == null || live == null) return;
             bool connected = live.Connected;
             float dim = UpdateChrome(connected);
+
+            _edit?.Update(connected && Still, dim);
+            bool lit = _edit != null && _edit.Lit;
 
             bool beatOn = BeatOn();
             int cols = live.width, rows = live.height;
@@ -180,6 +213,15 @@ namespace LiveVR.Panels
                 for (int r = 0; r < rows; r++)
                 {
                     _tiles[c, r].dim = dim;
+                    if (_edit != null)
+                        _tiles[c, r].edit = new ClipTile.Editing
+                        {
+                            Lit = lit,
+                            Can = _edit.CanClip(c, r),
+                            Going = _edit.HoldsScene(r) && live.Clips[c, r].State != LiveClient.ClipState.Empty,
+                            Flash = _edit.FlashesClip(c, r),
+                            Fill = _edit.ClipFill(c, r),
+                        };
                     _tileTargets[c, r].interactable = connected && exists;
                 }
 
@@ -199,16 +241,25 @@ namespace LiveVR.Panels
             {
                 var scene = live.Scenes[r];
                 var b = _scenes[r];
-                b.Target.interactable = connected && scene.Exists;
+                bool can = _edit != null && _edit.CanScene(r);
+                b.Target.interactable = connected && scene.Exists && (!lit || can);
                 b.Target.showBody = scene.Exists;
                 Color body = scene.Rgb >= 0 ? LiveClient.ToColor(scene.Rgb) * 0.55f : Look.ButtonBody;
                 if (scene.Queued && beatOn) body = scene.Rgb >= 0 ? LiveClient.ToColor(scene.Rgb) : Color.Lerp(Look.ButtonBody, Color.white, 0.35f);
-                b.Target.baseColor = body * dim;
-                var ink = Look.TextOn(body);
+                float fill = _edit != null ? _edit.SceneFill(r) : 0f, bright = lit && !can ? dim * 0.35f : dim;
+                b.Target.baseColor = body * bright;
+                var ink = Look.TextOn(fill > 0.45f ? Look.Cyan : body);
+                if (_edit != null)
+                {
+                    bool flash = _edit.FlashesScene(r);
+                    Look.ShowHold(_sceneFills[r], fill, b.Target.size, Look.Cyan * dim);
+                    _sceneOutlines[r].enabled = lit && can || flash;
+                    Look.SetColor(_sceneOutlines[r], (flash || b.Target.IsHovered ? Color.white : Look.Cyan) * dim);
+                }
                 if (b.Icon != null) b.Icon.enabled = scene.Exists;
-                b.SetIconColor(ink * dim);
+                b.SetIconColor(ink * bright);
                 SetText(_sceneNames[r], scene.Exists ? scene.Name : "");
-                _sceneNames[r].color = ink * dim;
+                _sceneNames[r].color = ink * bright;
             }
 
             _stopAll.Target.interactable = connected;

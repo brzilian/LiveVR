@@ -74,6 +74,24 @@ namespace LiveVR.UI
             return r;
         }
 
+        /// <summary>Fills a tile from left to right while a finger holds it. Goes on its Face.</summary>
+        public static MeshRenderer HoldFill(Transform face)
+        {
+            var r = Shape(face, "Hold", ShapeMesh.Box(1f, 1f), Cyan, 0.0002f);
+            r.enabled = false;
+            return r;
+        }
+
+        public static void ShowHold(MeshRenderer r, float fill, Vector2 size, Color color)
+        {
+            if (r == null) return;
+            r.enabled = fill > 0f;
+            if (fill <= 0f) return;
+            r.transform.localScale = new Vector3(Mathf.Max(0.0001f, size.x * fill), 1f, size.y);
+            r.transform.localPosition = new Vector3(-size.x * (1f - fill) / 2f, 0.0002f, 0);
+            SetColor(r, color);
+        }
+
         /// <summary>
         /// A line of TMP's default font is about 1.6 cap heights tall with its accents and tails.
         /// In a lower box, TMP's ellipsis mode drops the whole text instead of shortening it.

@@ -11,7 +11,7 @@ its notes. It is only in the Produce workspace, straight in front of you.
  [ ] [ ] [ ] [ ]     1.3  [ ] [ ] [ ] [ ]  [ ] [ ] [ ] [ ]
  [ ] [ ] [ ] [ ]     2    [ ] [ ] [ ] [ ]  [ ] [ ] [ ] [ ]
  [ ] [ ] [ ] [ ]     2.3  [ ] [ ] [ ] [ ]  [ ] [ ] [ ] [ ]
- [1/4] [1/8] [1/16] [1/32]   Clip [-] 2 bars [+] [Double]     Step 5: velocity 90
+ [1/4] [1/8] [1/16] [1/32]   Clip [-] 2 bars [+] [Double] [Quantize]  Step 5: velocity 90
                    (==== move handle ====)
 ```
 
@@ -28,6 +28,7 @@ its notes. It is only in the Produce workspace, straight in front of you.
 | 1/4 to 1/32 | How long one step is. Notes don't move. A note between two steps shows on the nearer one. |
 | Clip - and + | One bar shorter or longer, from 1 to 16. Notes past the end are kept and come back when the clip gets longer. |
 | Double | Twice as long, with the notes copied. |
+| Quantize | Moves the chosen sound's notes onto the steps, at the step size that is lit. For a whole clip, use the [editing actions](editing.md). |
 | Follow | The steps turn the page with the playhead, but wait while a finger is near them. Turning a page yourself switches it off. |
 
 On a step, the height of the color is the velocity, stripes mean a chance under 100%, a band is a

@@ -201,6 +201,14 @@ class SequencerMirror:
 
     # -- changes -----------------------------------------------------------
 
+    def clip_for(self, number):
+        """The open clip, if this is still its id."""
+        return self.clip if self.on and number == self._id and self._alive() else None
+
+    def look_again(self):
+        """The clip's notes changed: read them on the next tick, however many there are."""
+        self._look = True
+
     def edit(self, song, what, args, make_note):
         """One change from the headset, as one Undo step in Live.
 

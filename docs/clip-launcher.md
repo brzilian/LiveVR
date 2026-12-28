@@ -30,10 +30,9 @@ WSP-2 (Perform locks editing), SPA-2 and SPA-3 (movable panels, remembered place
 | Move handle | The bar just below the panel, in the middle, like the one under a Quest window. Pinch it with either hand to move the panel. With a hand within 8 cm it brightens, grows and says *Pinch and move*; the words stop once you have moved a panel. Tapping it does nothing, and a pinch over the panel itself never moves it. The panel tilts to suit its height and turns as you carry it round you; with both hands on the bar you turn it left or right (see [move-panels.md](move-panels.md)). The handle and the edge turn cyan while held. Let go and the place is saved for this workspace. |
 | Recenter | Press **Recenter** on the [palm menu](palm-menu.md), or hold a left-hand pinch for 1.5 s (anywhere but the move handle), to bring the panels back in front of you. |
 
-**Perform lock.** Nothing on this panel edits clips, so there is nothing to hide yet.
-The lock is in place for when there is: panels check `Workspace.EditingLocked`, and
-the Remote Script refuses delete, duplicate, quantize and clip length commands while
-the headset says it is in Perform. The [palm menu](palm-menu.md) switches the workspace;
+**Perform lock.** In Perform, nothing on this panel edits clips. In Produce it has a
+column with Duplicate, Quantize, Delete and Undo (see [editing.md](editing.md)). The
+Remote Script refuses editing commands while the headset says it is in Perform. The [palm menu](palm-menu.md) switches the workspace;
 the app starts in the one set on the **LiveVRApp** component (Perform by default). Produce
 uses smaller tiles.
 

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Net;
+using LiveVR.Interaction;
 using LiveVR.Music;
 using UnityEngine;
 
@@ -381,6 +382,30 @@ namespace LiveVR.Net
         public void Undo() => Send("/livevr/transport/undo");
         public void Redo() => Send("/livevr/transport/redo");
 
+        // Editing actions. Live answers each one; without an answer it is asked again.
+        readonly EditRequests _edits = new EditRequests(new System.Random().Next(1, 1 << 30));
+
+        void Edit(string what, EditTarget t, Action<EditAnswer, int> done) => _edits.Ask(Time.unscaledTime, n =>
+        {
+            if (t.IsScene) Send("/livevr/scene/" + what, n, t.Scene, t.Name);
+            else Send("/livevr/clip/" + what, n, t.Track, t.Scene, t.Name);
+        }, done);
+
+        /// <summary>The answer comes with the scene the copy is in.</summary>
+        public void Duplicate(EditTarget t, Action<EditAnswer, int> done) => Edit("duplicate", t, done);
+        public void Delete(EditTarget t, Action<EditAnswer, int> done) => Edit("delete", t, done);
+        /// <summary>How many clips a scene has, on all tracks in the set.</summary>
+        public void CountClips(EditTarget scene, Action<EditAnswer, int> done) => Edit("clips", scene, done);
+        /// <summary>Moves a clip's notes toward the grid (in beats), all the way at 100 percent.</summary>
+        public void Quantize(EditTarget t, float grid, int percent, Action<EditAnswer, int> done) =>
+            _edits.Ask(Time.unscaledTime, n => Send("/livevr/clip/quantize", n, t.Track, t.Scene, t.Name, grid, percent), done);
+        /// <summary>Moves one sound's notes in the sequencer's clip onto its steps.</summary>
+        public void QuantizeSteps(int pitch, float grid, Action<EditAnswer, int> done)
+        {
+            int clip = Steps.Id;
+            _edits.Ask(Time.unscaledTime, n => Send("/livevr/seq/quantize", n, clip, pitch, grid), done);
+        }
+
         public void SetWorkspace(string name)
         {
             workspace = name;
@@ -468,6 +493,7 @@ namespace LiveVR.Net
                 ShowSteps(true);
             }
             Steps.Update(now);
+            _edits.Step(now);
 
             if (Target == null) return;
             // Say hello until the script answers, and again if it goes quiet (e.g. Live restarted).
@@ -677,6 +703,7 @@ namespace LiveVR.Net
                     Steps.SetNotes(Osc.Int(a, 0), Osc.Int(a, 1), Osc.Int(a, 2), Osc.Int(a, 3, 1), notes);
                     break;
                 }
+                case "/livevr/edit": _edits.Answer(Osc.Int(a, 0), Osc.Int(a, 1), Osc.Int(a, 2)); break;
                 case "/livevr/scene":
                 {
                     int r = Osc.Int(a, 0);

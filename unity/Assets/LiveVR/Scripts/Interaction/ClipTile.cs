@@ -1,3 +1,4 @@
+using System;
 using LiveVR.Net;
 using LiveVR.UI;
 using TMPro;
@@ -24,10 +25,23 @@ namespace LiveVR.Interaction
         [Tooltip("Label cap height, meters.")]
         public float capHeight = 0.0035f;
 
+        /// <summary>Asked first at each press. True: an editing action took it, so the clip doesn't launch.</summary>
+        public Func<int, int, bool> Taken;
+        /// <summary>What the editing actions show on this tile.</summary>
+        public struct Editing
+        {
+            public bool Lit;     // an action waits for a clip
+            public bool Can;     // and can act on this one
+            public bool Going;   // it goes with its scene if the finger stays
+            public bool Flash;   // just made or changed
+            public float Fill;   // 0..1 of the hold to delete
+        }
+        [NonSerialized] public Editing edit;
+
         const float RingRadius = 0.0034f, RingLine = 0.0011f;
 
         PokeTarget _target;
-        MeshRenderer _outline, _play, _dot, _plus, _ringBack, _ring;
+        MeshRenderer _outline, _fill, _play, _dot, _plus, _ringBack, _ring;
         Mesh _arc;
         float _arcShown = -1f;
         TextMeshPro _name;
@@ -35,7 +49,10 @@ namespace LiveVR.Interaction
         void Awake()
         {
             _target = GetComponent<PokeTarget>();
-            _target.Pressed += () => live?.PressClip(column, row);
+            _target.Pressed += () =>
+            {
+                if (Taken == null || !Taken(column, row)) live?.PressClip(column, row);
+            };
         }
 
         void Start()
@@ -44,6 +61,7 @@ namespace LiveVR.Interaction
             var face = _target.Face;
             float w = _target.size.x, d = _target.size.y;
             _outline = Look.Shape(face, "Outline", ShapeMesh.Frame(w, d, 0.0012f), Look.Outline, 0.0005f);
+            _fill = Look.HoldFill(face);
             var iconAt = new Vector3(-w / 2f + 0.0065f, 0, -d / 2f + 0.0065f);
             _play = Look.Shape(face, "Play mark", ShapeMesh.Triangle(0.0055f, new Vector2(1, 0)), Color.white);
             _play.transform.localPosition += iconAt;
@@ -109,13 +127,27 @@ namespace LiveVR.Interaction
             if (_target.IsHovered || pick) { outline = true; outlineColor = pick && _target.IsHovered ? Color.white : Look.Cyan; } // hover: cyan rim, never a clip state
             else if (InSequencer && info.State != LiveClient.ClipState.Queued) { outline = true; outlineColor = Color.white; }
             if (live.PickingClip && !pick) color *= 0.5f;
+            float dim = this.dim;
+            if (edit.Lit)
+            {
+                outline |= edit.Can;
+                if (edit.Can) outlineColor = _target.IsHovered ? Color.white : Look.Cyan;
+                else
+                {
+                    dim *= 0.35f;
+                    if (info.State == LiveClient.ClipState.Empty) outlineColor = Look.Outline;
+                    else outline = false;
+                }
+            }
+            if (edit.Going || edit.Flash) { outline = true; outlineColor = edit.Flash ? Color.white : Look.Cyan; }
             color.a = 1f;
             _target.showBody = body;
             _target.baseColor = color * dim;
             _target.lit = lit * dim;
             if (!decorate) return;
 
-            Color ink = Look.TextOn(color);
+            Color ink = Look.TextOn(edit.Fill > 0.45f ? Look.Cyan : color);
+            Look.ShowHold(_fill, edit.Fill, _target.size, Look.Cyan * dim);
             Show(_outline, outline, outlineColor * dim);
             Show(_play, play, ink * dim);
             Show(_dot, dot, Color.white * dim);
