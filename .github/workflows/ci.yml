@@ -23,6 +23,7 @@ jobs:
       - run: dotnet run --project tools/steps-check
       - run: dotnet run --project tools/carry-check
       - run: dotnet run --project tools/transport-check
+      - run: dotnet run --project tools/edit-check
       - run: dotnet run --project tools/palm-check
       - run: dotnet run --project tools/reconnect-check
       - run: dotnet run --project tools/connection-check  # starts the Python bridge

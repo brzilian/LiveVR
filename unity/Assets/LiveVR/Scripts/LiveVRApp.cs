@@ -217,6 +217,7 @@ namespace LiveVR
             }
             if (showClipLauncher)
             {
+                if (workspace == WorkspaceKind.Produce) MakeRoomForEditing();
                 _clips = OpenPanel<ClipLauncherPanel>("Clip launcher");
                 _clips.rightOf = _sequencer;
                 if (_sequencer != null) _sequencer.clips = _clips;
@@ -283,6 +284,16 @@ namespace LiveVR
             const string made = "LiveVR.Sequencer.RoomMade";
             if (PlayerPrefs.GetString(made, "") == "1") return;
             PanelPlacement.ForgetPlaces(Workspace.Id, "ClipLauncher", "Mixer", "Macros", "Pads", "Dock", "Transport");
+            PlayerPrefs.SetString(made, "1");
+            PlayerPrefs.Save();
+        }
+
+        /// <summary>The clip launcher became wider for the editing actions: kept in its old place it would lie over the sequencer.</summary>
+        void MakeRoomForEditing()
+        {
+            const string made = "LiveVR.Edit.RoomMade";
+            if (PlayerPrefs.GetString(made, "") == "1") return;
+            PanelPlacement.ForgetPlaces(Workspace.Id, "ClipLauncher");
             PlayerPrefs.SetString(made, "1");
             PlayerPrefs.Save();
         }

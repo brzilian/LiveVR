@@ -17,7 +17,7 @@ namespace LiveVR.Panels
     ///   Drums    [v] [^]      [Notes] [Velocity] [Length] [Chance]
     ///   (4 x 4 sounds)     1   [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]
     ///                      1.3 ...
-    ///   [1/4] [1/8] [1/16] [1/32]   Clip [-] 2 bars [+] [Double]     Step 5: velocity 90
+    ///   [1/4] [1/8] [1/16] [1/32]   Clip [-] 2 bars [+] [Double] [Quantize]  Step 5: velocity 90
     ///                      (=== move handle ===)
     ///
     /// In Notes, a tap adds or removes a note. In the other three, a press and drag on a step changes
@@ -74,7 +74,7 @@ namespace LiveVR.Panels
         readonly Sound[] _sounds = new Sound[Sounds];
         readonly PanelButton[] _modes = new PanelButton[4], _sizes = new PanelButton[4];
         readonly TextMeshPro[] _rows = new TextMeshPro[StepGrid.Rows];
-        PanelButton _pick, _back, _on, _followKey, _soundsDown, _soundsUp, _shorter, _longer, _double;
+        PanelButton _pick, _back, _on, _followKey, _soundsDown, _soundsUp, _shorter, _longer, _double, _quantize;
         TextMeshPro _name, _page, _soundsName, _bars, _readout;
 
         StepGrid _grid;
@@ -246,7 +246,9 @@ namespace LiveVR.Panels
             {
                 if (_grid.CanDouble) live.Steps.Double(Time.unscaledTime);
             });
-            _readout = Text("Readout", 342f, BottomY, 134f, RowH, 6.4f, TextAlignmentOptions.Right, Look.Text);
+            _quantize = Button("Quantize the sound", 344f, BottomY, 48f, "Quantize", 6.8f, Quantize);
+            _readout = Text("Readout", 396f, BottomY, 80f, RowH, 6.4f, TextAlignmentOptions.Right, Look.Text);
+            _readout.textWrappingMode = TextWrappingModes.Normal; // the longer hints take two lines
         }
 
         static void Save(string key, string value)
@@ -291,6 +293,17 @@ namespace LiveVR.Panels
         {
             float beats = _grid.Resized(bars);
             if (beats > 0f) live.Steps.SetLength(beats, Time.unscaledTime);
+        }
+
+        /// <summary>Moves the chosen sound's notes onto the steps as they are now.</summary>
+        void Quantize()
+        {
+            if (_held >= 0) return;
+            string name = "";
+            foreach (var s in _sounds) if (s.Pitch == _grid.Pitch) name = s.Name;
+            live.QuantizeSteps(_grid.Pitch, _grid.Step, (answer, _) => Say(
+                answer == EditAnswer.Done ? $"Quantized <noparse>{name}</noparse>"
+                : answer == EditAnswer.Nothing ? "Already on the steps" : EditColumn.Trouble(answer), Look.Text));
         }
 
         void ChooseSound(int pitch)
@@ -551,6 +564,7 @@ namespace LiveVR.Panels
             Show(_shorter, open && _grid.Resized(-1) > 0f, false, dim);
             Show(_longer, open && _grid.Resized(1) > 0f, false, dim);
             Show(_double, open && _grid.CanDouble, false, dim);
+            Show(_quantize, open && _grid.Uses(_grid.Pitch), false, dim);
             SetText(_bars, _grid.LengthText());
             _bars.color = Look.Text * dim;
         }

@@ -378,6 +378,44 @@ namespace LiveVR.UI
             i.Line(15.5f, 12f, 9f, 18.5f, 2f);
         });
 
+        /// <summary>One sheet behind another.</summary>
+        public static Mesh DuplicateIcon(float size) => Drawn("Duplicate icon", size, 0f, i =>
+        {
+            const float line = 2f;
+            i.Line(8.5f, 8.5f, 20f, 8.5f, line);
+            i.Line(20f, 8.5f, 20f, 20f, line);
+            i.Line(20f, 20f, 8.5f, 20f, line);
+            i.Line(8.5f, 20f, 8.5f, 8.5f, line);
+            i.Line(16f, 4f, 4f, 4f, line);
+            i.Line(4f, 4f, 4f, 16f, line);
+        });
+
+        /// <summary>Notes that start on the lines of a grid.</summary>
+        public static Mesh QuantizeIcon(float size) => Drawn("Quantize icon", size, 0f, i =>
+        {
+            for (int k = 0; k < 3; k++)
+            {
+                float x = 4f + 7f * k;
+                i.Line(x, 3f, x, 21f, 1.2f);
+                i.Line(x + 1.6f, 7f + 5f * k, x + 3.6f, 7f + 5f * k, 3.4f);
+            }
+        });
+
+        /// <summary>A bin: deletes a clip or a scene.</summary>
+        public static Mesh BinIcon(float size) => Drawn("Bin icon", size, 0f, i =>
+        {
+            const float line = 1.9f;
+            i.Line(4.5f, 7f, 19.5f, 7f, line);
+            i.Line(9.5f, 6f, 9.5f, 4f, line);
+            i.Line(9.5f, 4f, 14.5f, 4f, line);
+            i.Line(14.5f, 4f, 14.5f, 6f, line);
+            i.Line(6.5f, 9f, 7.5f, 20f, line);
+            i.Line(7.5f, 20f, 16.5f, 20f, line);
+            i.Line(16.5f, 20f, 17.5f, 9f, line);
+            i.Line(10.4f, 11f, 10.4f, 16f, 1.6f);
+            i.Line(13.6f, 11f, 13.6f, 16f, 1.6f);
+        });
+
         /// <summary>Rubs out the last digit.</summary>
         public static Mesh DeleteIcon(float size) => Drawn("Delete icon", size, 0f, i =>
         {

@@ -29,8 +29,8 @@ a left pinch for 1.5 s still recenters, and Undo works for that, too.
 
 **Perform and Produce** each remember where their panels are, which ones the dock hides, the
 mixer's pin, and whether the transport bar is open. The settings, the pads' mode, scale and
-velocities, and the tracks and scenes in view are shared. Until the step sequencer and the editing
-tools exist (Phase 2), Produce is mostly a second layout with smaller clips. The app starts in the
+velocities, and the tracks and scenes in view are shared. Produce has smaller clips, the
+[step sequencer](sequencer.md) and the [editing actions](editing.md). The app starts in the
 workspace set on **LiveVR App**.
 
 ## The settings

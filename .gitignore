@@ -29,3 +29,5 @@ tools/carry-check/bin/
 tools/carry-check/obj/
 tools/connection-check/bin/
 tools/connection-check/obj/
+tools/edit-check/bin/
+tools/edit-check/obj/

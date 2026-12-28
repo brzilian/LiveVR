@@ -47,7 +47,16 @@ Messages in (UDP 9010):
   /livevr/seq/length    i id i pitch f start f beats   ends at the next note of that pitch at the latest
   /livevr/seq/clip_length  i id f beats                notes past the end are kept
   /livevr/seq/double    i id f beats                   twice as long, notes copied; ignored unless it is this long now
+  /livevr/seq/quantize  i request i id i pitch f grid  move this pitch's notes onto the grid, in beats
       id is the open clip's, from /livevr/seq/clip. Times are beats from the start of the clip's loop.
+  /livevr/clip/duplicate   i request i track i scene s name        into the track's next free slot
+  /livevr/clip/quantize    i request i track i scene s name f grid i percent
+  /livevr/clip/delete      i request i track i scene s name
+  /livevr/scene/duplicate  i request i scene s name                inserted right below
+  /livevr/scene/delete     i request i scene s name
+  /livevr/scene/clips      i request i scene s name                how many clips it has, on all tracks
+      Track and scene count from the first in the set; the name must still match. Each is answered with
+      /livevr/edit; the same request number again only gets the same answer again. See edits.py.
 
 Messages out (to the headset, default UDP 9011):
   /livevr/ring i width i height i track_offset i scene_offset i num_tracks i num_scenes
@@ -79,6 +88,8 @@ Messages out (to the headset, default UDP 9011):
   /livevr/seq/head  i id f position i playing
   /livevr/seq/notes i id i block i part i parts (i pitch f start f length i velocity i chance i muted) ...
       a block is 4 beats; one with many notes comes in parts
+  /livevr/edit  i request i answer i value             0 refused 1 done 2 something else is there now 3 nothing to do
+      value: the scene of the copy, the number of clips, or the number of notes moved
   /livevr/pong  i seq
 """
 
@@ -90,6 +101,7 @@ import socket
 from ableton.v2.control_surface import ControlSurface
 
 from . import osc
+from .edits import DONE, REFUSED, Edits
 from .pairing import is_paired
 from .pads import PadsMirror
 from .sequencer import SequencerMirror
@@ -104,10 +116,13 @@ QUANTIZATIONS = 14
 PADS_EVERY_TICKS = 3      # a Drum Rack has 128 pads to look through
 PADS_REFRESH_LOOKS = 4    # about a second
 
-# Editing commands the Perform workspace locks (spec WSP-2). The four for whole clips aren't
-# implemented yet; they are here so they can't slip through when they are.
-EDIT_COMMANDS = frozenset([
-    "/livevr/clip/delete", "/livevr/clip/duplicate", "/livevr/clip/quantize", "/livevr/clip/length",
+# These are answered, see edits.py.
+REQUESTS = frozenset([
+    "/livevr/clip/delete", "/livevr/clip/duplicate", "/livevr/clip/quantize",
+    "/livevr/scene/delete", "/livevr/scene/duplicate", "/livevr/scene/clips", "/livevr/seq/quantize",
+])
+# Editing commands the Perform workspace locks (spec WSP-2).
+EDIT_COMMANDS = REQUESTS | frozenset([
     "/livevr/seq/open", "/livevr/seq/add", "/livevr/seq/remove", "/livevr/seq/velocity", "/livevr/seq/chance",
     "/livevr/seq/length", "/livevr/seq/clip_length", "/livevr/seq/double",
 ])
@@ -137,6 +152,7 @@ class LiveVRSurface(ControlSurface):
         self._pads_ticks = 0
         self._seq = SequencerMirror()
         self._seq_error = None
+        self._edits = Edits()
         self._sock = None
         try:
             self._sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -341,7 +357,9 @@ class LiveVRSurface(ControlSurface):
             return
         if not address.startswith(QUIET_COMMANDS):
             self._seq.hold()
-        if address == "/livevr/hello":
+        if address in REQUESTS:
+            self._handle_edit(song, address[len("/livevr/"):], args)
+        elif address == "/livevr/hello":
             reply_port = int(args[0]) if args else DEFAULT_REPLY_PORT
             if len(args) >= 3:
                 self._mirror.width = max(1, min(16, int(args[1])))
@@ -494,6 +512,24 @@ class LiveVRSurface(ControlSurface):
                 self._seq.edit(song, what, args, self._make_note)
         except Exception as exc:
             self._report_sequencer(exc, "change")
+
+    def _handle_edit(self, song, what, args):
+        if not args:
+            return
+        try:
+            answer = self._edits.handle(song, what, args, self._seq)
+        except Exception:  # Live refuses some changes, e.g. on a frozen track or past its limit of scenes
+            logger.exception("Could not do %s %r", what, args)
+            answer = [int(args[0]), REFUSED, 0]
+        if answer[1] == DONE and what in ("clip/duplicate", "scene/duplicate"):
+            self._show_scene(song, answer[2])
+        self._send("/livevr/edit", answer)
+
+    def _show_scene(self, song, scene):
+        """Moves the window just far enough to show this scene."""
+        m = self._mirror
+        m.scene_offset = max(scene - m.height + 1, min(scene, m.scene_offset))
+        m.clamp(len(song.visible_tracks), len(song.scenes))
 
     @staticmethod
     def _make_note(pitch, start, duration, velocity):
