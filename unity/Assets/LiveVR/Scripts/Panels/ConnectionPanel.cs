@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Net;
+using LiveVR.Input;
 using LiveVR.Interaction;
 using LiveVR.Net;
 using LiveVR.UI;
@@ -14,6 +15,9 @@ namespace LiveVR.Panels
     /// something doesn't answer. It opens by itself when there is no pairing yet or a drop lasts
     /// (see <see cref="ConnectionWatch"/>), and from the settings.
     ///
+    /// It always opens straight ahead at eye level, upright, wherever the other panels are
+    /// (see <see cref="EyeLevel"/>).
+    ///
     /// One panel with several pages. Which one shows follows from the <see cref="BridgeClient"/>;
     /// only the typed address and "Use another Mac" are up to the user.
     /// </summary>
@@ -24,6 +28,7 @@ namespace LiveVR.Panels
         const float LabelShare = 0.7f;                     // cap height of a font size, as on the design
         const float LookFor = 8f, DoneFor = 2f, GiveLive = 5f; // s
         const int Rows = 2;                                // Macs on the list
+        const float Near = 0.08f; // m; a finger this close is about to press
         const float Body = 8.2f, Small = 7.8f;
 
         public static readonly Color Green = new Color(0.36f, 0.82f, 0.48f);
@@ -75,6 +80,7 @@ namespace LiveVR.Panels
         TextMeshPro _title, _foundWords, _codeWords, _codeNote, _address, _addressNote, _statusWords, _doneWords;
         Key _close;
         PanelCover _cover;
+        EyeLevel _place;
         Transform _building; // the page that new things go on
         Page _page;
         string _code = "", _typed = "";
@@ -110,6 +116,8 @@ namespace LiveVR.Panels
             _cover = new PanelCover(this);
             _lookingSince = Time.unscaledTime;
             AddPlacement("Connection", remembered: false);
+            Placement.OpensAt = (0f, 90f); // at eye level, upright
+            _place = new EyeLevel(Placement.distance);
         }
 
         // -- Building. Places and sizes are in mm from the panel's far left corner, as in the design.
@@ -388,6 +396,7 @@ namespace LiveVR.Panels
         void Update()
         {
             if (Placement == null) return;
+            StayInFront();
             UpdateChrome(true);
             _cover.Update(Still, dim: false);
             Follow();
@@ -416,6 +425,21 @@ namespace LiveVR.Panels
                 k.Button.SetIconColor(ink);
                 k.Rim.enabled = can && (target.IsHovered || target.IsPressed);
             }
+        }
+
+        void StayInFront()
+        {
+            var head = Camera.main != null ? Camera.main.transform : null;
+            if (head == null || !Placement.IsPlaced) return;
+            bool touched = Placement.IsGrabbed;
+            foreach (var tip in Fingertips.Current) touched |= DistanceTo(tip.Position) < Near;
+            Vector3 at = head.position, gaze = head.forward;
+            _place.Step(Time.unscaledTime, new System.Numerics.Vector3(at.x, at.y, at.z), new System.Numerics.Vector3(gaze.x, gaze.y, gaze.z), touched);
+            if (_place.Settled) return;
+            var to = new Vector3(_place.Position.X, _place.Position.Y, _place.Position.Z);
+            var turn = Quaternion.Euler(0, _place.Yaw, 0) * Quaternion.Euler(-90f, 0, 0);
+            float k = _place.Snap ? 1f : 1f - Mathf.Exp(-10f * Time.unscaledDeltaTime);
+            transform.SetPositionAndRotation(Vector3.Lerp(transform.position, to, k), Quaternion.Slerp(transform.rotation, turn, k));
         }
 
         /// <summary>Takes note of what came of the pairing, and closes when it is done.</summary>

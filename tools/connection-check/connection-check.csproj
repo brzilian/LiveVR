@@ -1,7 +1,7 @@
 <!--
   Runs the real headset client (unity/.../Net/BridgeClient.cs) against the real bridge (bridge/),
   through finding, pairing, dropping and coming back, and steps the logic that decides what to say
-  about a drop (Interaction/ConnectionWatch.cs). Needs python3.
+  about a drop (Interaction/ConnectionWatch.cs) and where the panel opens (Interaction/EyeLevel.cs). Needs python3.
   Run from the repo root: dotnet run (project option) tools/connection-check
 -->
 <Project Sdk="Microsoft.NET.Sdk">
@@ -17,5 +17,6 @@
     <Compile Include="../reconnect-check/Stubs.cs" />
     <Compile Include="../../unity/Assets/LiveVR/Scripts/Net/*.cs" />
     <Compile Include="../../unity/Assets/LiveVR/Scripts/Interaction/ConnectionWatch.cs" />
+    <Compile Include="../../unity/Assets/LiveVR/Scripts/Interaction/EyeLevel.cs" />
   </ItemGroup>
 </Project>
