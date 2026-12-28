@@ -10,6 +10,7 @@ from pathlib import Path
 from . import __version__
 from . import protocol as p
 from .midi_out import DryRunSink, MidiSink, RtMidiSink
+from .pairing import PairingStore
 from .server import DEFAULT_LOG_DIR, Bridge, BridgeConfig
 
 
@@ -42,12 +43,18 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--log-dir", type=Path, default=DEFAULT_LOG_DIR,
                     help="where latency CSVs go (default: bridge/logs, wherever you run from)")
     ap.add_argument("--no-log", action="store_true", help="do not write a CSV")
+    ap.add_argument("--forget", action="store_true",
+                    help="unpair every headset, then stop. They need a new code after that")
     ap.add_argument("-v", "--verbose", action="store_true", help="print every note")
     args = ap.parse_args(argv)
 
     logging.basicConfig(level=logging.DEBUG if args.verbose else logging.INFO,
                         format="%(asctime)s %(message)s", datefmt="%H:%M:%S")
     log = logging.getLogger("livevr.bridge")
+
+    if args.forget:
+        log.info("Forgot %d paired device(s). Restart the bridge and Live, so that they let go of them.", PairingStore().forget_all())
+        return
 
     sink: MidiSink
     if args.dry_run:
@@ -61,6 +68,8 @@ def main(argv: list[str] | None = None) -> None:
     log.info("LiveVR bridge %s | MIDI out: %s", __version__, sink.name)
     log.info("Listening for notes on UDP %d, discovery on UDP %d. This Mac: %s",
              cfg.notes_port, cfg.discovery_port, ", ".join(local_ips()) or "unknown IP")
+    if not bridge.store.devices:
+        log.info("No headset is paired yet. Choose this Mac in the headset, and a code appears here.")
     log.info("Waiting for the headset. Ctrl+C to stop and print the summary.")
     try:
         bridge.serve()

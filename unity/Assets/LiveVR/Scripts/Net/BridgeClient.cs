@@ -6,24 +6,48 @@ namespace LiveVR.Net
 {
     /// <summary>
     /// Sends pad notes to the Mac bridge and measures how long they take.
-    /// Finds the bridge by broadcast (or uses a typed IP), keeps a clock offset with
-    /// pings, and turns each NOTE_ACK into a press-to-MIDI time.
+    /// Finds bridges by broadcast (or at a typed IP), pairs with one by a code, and from then on
+    /// connects to that one by itself. Keeps a clock offset with pings, and turns each NOTE_ACK
+    /// into a press-to-MIDI time.
+    ///
+    /// The Mac's address is kept while the bridge is away: Live has it too, and may still answer.
     /// </summary>
     public class BridgeClient : MonoBehaviour
     {
-        [Tooltip("Mac IP address. Leave empty to find the bridge by broadcast.")]
+        [Tooltip("Mac IP address, for a network where the search finds nothing. It is asked as well as the broadcast.")]
         public string manualHost = "";
         public int discoveryPort = BridgeProtocol.DefaultDiscoveryPort;
-        public int notesPort = BridgeProtocol.DefaultNotesPort;
         [Tooltip("Pings per second, for the clock offset and to show the link is alive.")]
         public float pingRate = 5f;
 
         public enum LinkState { Searching, Connected, Lost }
 
+        /// <summary>Asking for a code, typing it, and what came of it.</summary>
+        public enum PairingState { None, Asking, TypeCode, Checking, Wrong, NewCode, NoAnswer }
+
+        /// <summary>The bridge counts as gone after this long without an answer, s.</summary>
+        public const float QuietAfter = 1.5f;
+        const float AskEvery = 0.5f, GiveUpAfter = 5f, FoundFor = 4f;
+
         public LinkState State { get; private set; } = LinkState.Searching;
+        /// <summary>How long ago the bridge was noticed to be gone, s. 0 unless it is Lost.</summary>
+        public float LostFor => State == LinkState.Lost ? Time.unscaledTime - _lostAt : 0f;
+        /// <summary>The Mac this headset is paired with, or null.</summary>
+        public PairedMac Mac { get; private set; }
+        /// <summary>Where that Mac is, as far as we know. Null before pairing.</summary>
         public IPEndPoint Bridge { get; private set; }
-        public string BridgeName { get; private set; } = "";
+        public string BridgeName => Mac != null ? Mac.Name : "";
         public int OscPort { get; private set; } = BridgeProtocol.DefaultOscPort;
+        /// <summary>The Mac answers but doesn't know this headset any more: pair again.</summary>
+        public bool Refused { get; private set; }
+
+        /// <summary>The Macs that answer now, in the order they showed up.</summary>
+        public List<FoundMac> Found { get; } = new List<FoundMac>();
+        /// <summary>Search also while connected, to choose another Mac.</summary>
+        [System.NonSerialized] public bool lookForOthers;
+        public PairingState Pairing { get; private set; }
+        public FoundMac PairingWith { get; private set; }
+
         public ClockSync Clock { get; } = new ClockSync();
 
         /// <summary>Headset press to MIDI out on the Mac, one way, using the clock offset.</summary>
@@ -36,8 +60,29 @@ namespace LiveVR.Net
 
         UdpEndpoint _udp;
         uint _seq;
-        float _nextPing, _nextDiscover, _lastReply = -100f;
+        float _nextPing, _nextDiscover, _nextConnect, _nextPairing, _pairingSince, _lostAt, _lastReply = -100f;
+        byte[] _key, _pairing;
+        uint _pairingSeq;
         readonly Dictionary<uint, (long offset, bool valid, bool on)> _pending = new Dictionary<uint, (long, bool, bool)>();
+
+        void Awake()
+        {
+            var mac = PairedMac.Load();
+            if (mac != null) Use(mac);
+        }
+
+        void Use(PairedMac mac)
+        {
+            Mac = mac;
+            _key = mac.KeyBytes();
+            Bridge = new IPEndPoint(IPAddress.Parse(mac.Address), mac.NotesPort);
+            OscPort = mac.OscPort;
+            State = LinkState.Searching;
+            Refused = false;
+            Clock.Reset();
+            _nextConnect = 0f;
+            _lastReply = -100f;
+        }
 
         void OnEnable()
         {
@@ -88,42 +133,145 @@ namespace LiveVR.Net
 
             while (_udp.Inbox.TryDequeue(out var d)) Handle(d, now);
 
-            // A typed address wins over discovery. Read here, not in OnEnable, so code that
-            // adds this component can still set manualHost.
-            if (Bridge == null && !string.IsNullOrWhiteSpace(manualHost) &&
-                IPAddress.TryParse(manualHost.Trim(), out var typed))
+            Found.RemoveAll(m => now - m.SeenAt > FoundFor && m != PairingWith);
+            if ((State != LinkState.Connected || lookForOthers) && now >= _nextDiscover)
             {
-                Bridge = new IPEndPoint(typed, notesPort);
-                BridgeName = manualHost.Trim();
+                _nextDiscover = now + 1f;
+                foreach (var target in DiscoveryTargets()) LookAt(target);
+                if (TryTyped(manualHost, out var typed)) LookAt(typed);
             }
+            StepPairing(now);
+            if (Mac == null) return;
 
-            if (Bridge == null)
+            if (State == LinkState.Connected && now - _lastReply >= QuietAfter)
             {
-                if (now >= _nextDiscover)
-                {
-                    _nextDiscover = now + 1f;
-                    var packet = BridgeProtocol.PackHeaderOnly(BridgeProtocol.Discover);
-                    foreach (var target in DiscoveryTargets())
-                        _udp.Send(packet, new IPEndPoint(target, discoveryPort));
-                }
-                return;
+                State = LinkState.Lost;
+                _lostAt = now;
+                Clock.Reset();
             }
-
-            if (now >= _nextPing)
+            if (State != LinkState.Connected)
+            {
+                if (now < _nextConnect) return;
+                _nextConnect = now + AskEvery;
+                _udp.Send(BridgeProtocol.PackConnect(_key), Bridge);
+            }
+            else if (now >= _nextPing)
             {
                 _nextPing = now + 1f / Mathf.Max(0.5f, pingRate);
                 _udp.Send(BridgeProtocol.PackPing(++_seq, MonoClock.NowMicros), Bridge);
             }
+        }
 
-            var newState = now - _lastReply < 1.5f ? LinkState.Connected
-                : State == LinkState.Searching ? LinkState.Searching : LinkState.Lost;
-            if (newState != State)
+        /// <summary>Four numbers with points between them. The usual parser also takes "192" for an address.</summary>
+        public static bool TryTyped(string text, out IPAddress address)
+        {
+            address = null;
+            return text != null && text.Trim().Split('.').Length == 4 && IPAddress.TryParse(text.Trim(), out address);
+        }
+
+        /// <summary>Asks one address for its bridge. If there is one it shows up in <see cref="Found"/>.</summary>
+        public void LookAt(IPAddress address) =>
+            _udp?.Send(BridgeProtocol.PackHeaderOnly(BridgeProtocol.Discover), new IPEndPoint(address, discoveryPort));
+
+        // -- Pairing -----------------------------------------------------------
+
+        /// <summary>Has the Mac show a code. The pairing there is now stays until the new one works.</summary>
+        public void StartPairing(FoundMac mac)
+        {
+            PairingWith = mac;
+            _pairing = BridgeProtocol.PackPairAsk(++_pairingSeq, Application.isEditor ? "Unity Editor" : "Quest 3");
+            AskPairing(PairingState.Asking);
+        }
+
+        public void TryCode(string code)
+        {
+            if (PairingWith == null || Pairing == PairingState.Checking || code.Length != BridgeProtocol.CodeDigits) return;
+            _pairing = BridgeProtocol.PackPairCode(++_pairingSeq, code);
+            AskPairing(PairingState.Checking);
+        }
+
+        public void CancelPairing()
+        {
+            PairingWith = null;
+            Pairing = PairingState.None;
+        }
+
+        void AskPairing(PairingState state)
+        {
+            Pairing = state;
+            _pairingSince = Time.unscaledTime;
+            _nextPairing = 0f;
+        }
+
+        void StepPairing(float now)
+        {
+            if (Pairing != PairingState.Asking && Pairing != PairingState.Checking) return;
+            if (now - _pairingSince > GiveUpAfter)
             {
-                State = newState;
-                if (State == LinkState.Lost) Clock.Reset();
-                // After a long silence, search again in case the Mac's address changed.
-                if (State == LinkState.Lost && string.IsNullOrWhiteSpace(manualHost)) Bridge = null;
+                Pairing = PairingState.NoAnswer;
+                return;
             }
+            if (now < _nextPairing) return;
+            _nextPairing = now + AskEvery;
+            _udp.Send(_pairing, PairingWith.Notes);
+        }
+
+        void HearPairing(uint seq, byte status, byte[] key)
+        {
+            if (PairingWith == null || seq != _pairingSeq || Pairing != PairingState.Asking && Pairing != PairingState.Checking) return;
+            switch (status)
+            {
+                case BridgeProtocol.PairTypeCode: Pairing = PairingState.TypeCode; break;
+                case BridgeProtocol.PairWrong: Pairing = PairingState.Wrong; break;
+                case BridgeProtocol.PairNewCode: Pairing = PairingState.NewCode; break;
+                case BridgeProtocol.PairOk:
+                    if (State == LinkState.Connected) _udp.Send(BridgeProtocol.PackHeaderOnly(BridgeProtocol.Bye), Bridge);
+                    var mac = new PairedMac
+                    {
+                        Id = PairingWith.Id, Name = PairingWith.Name, Address = PairingWith.Notes.Address.ToString(),
+                        NotesPort = PairingWith.Notes.Port, OscPort = PairingWith.OscPort, Key = PairedMac.Hex(key),
+                    };
+                    mac.Save();
+                    CancelPairing();
+                    Use(mac);
+                    Debug.Log($"[LiveVR] Paired with {mac.Name} at {mac.Address}");
+                    break;
+            }
+        }
+
+        void HearHello(in UdpEndpoint.Datagram d, float now)
+        {
+            if (!BridgeProtocol.TryReadHello(d.Data, d.Length, out int notes, out int osc, out string name, out string id)) return;
+            var at = new IPEndPoint(d.From.Address, notes);
+            var mac = Found.Find(m => id.Length > 0 ? m.Id == id : m.Notes.Address.Equals(at.Address));
+            if (mac == null) Found.Add(mac = new FoundMac());
+            mac.Id = id;
+            mac.Name = name;
+            mac.Notes = at;
+            mac.OscPort = osc;
+            mac.SeenAt = now;
+
+            // Our Mac at another address: the router gave it a new one.
+            if (Mac == null || id != Mac.Id || State == LinkState.Connected || Bridge.Equals(at) && OscPort == osc) return;
+            Bridge = at;
+            OscPort = osc;
+            Refused = false; // whoever has the old address now said that
+            _nextConnect = 0f;
+        }
+
+        void HearConnectAck(in UdpEndpoint.Datagram d, float now)
+        {
+            if (Mac == null || !d.From.Equals(Bridge)) return;
+            Refused = d.Length < BridgeProtocol.ConnectAckSize || d.Data[4] != 1;
+            if (Refused) return;
+            _lastReply = now;
+            State = LinkState.Connected;
+            string address = Bridge.Address.ToString();
+            if (Mac.Address == address && Mac.NotesPort == Bridge.Port && Mac.OscPort == OscPort) return;
+            Mac.Address = address;
+            Mac.NotesPort = Bridge.Port;
+            Mac.OscPort = OscPort;
+            Mac.Save();
         }
 
         List<IPAddress> _targets;
@@ -169,14 +317,12 @@ namespace LiveVR.Net
             byte type = BridgeProtocol.PeekType(d.Data, d.Length);
             switch (type)
             {
-                case BridgeProtocol.Hello:
-                    if (Bridge == null && BridgeProtocol.TryReadHello(d.Data, d.Length, out int np, out int op, out string name))
-                    {
-                        Bridge = new IPEndPoint(d.From.Address, np);
-                        OscPort = op;
-                        BridgeName = name;
-                        Debug.Log($"[LiveVR] Found bridge '{name}' at {d.From.Address}");
-                    }
+                case BridgeProtocol.Hello: HearHello(d, now); break;
+                case BridgeProtocol.ConnectAck: HearConnectAck(d, now); break;
+                case BridgeProtocol.PairReply:
+                    if (PairingWith != null && d.From.Equals(PairingWith.Notes) &&
+                        BridgeProtocol.TryReadPairReply(d.Data, d.Length, out uint answered, out byte status, out var key))
+                        HearPairing(answered, status, key);
                     break;
 
                 case BridgeProtocol.Pong:

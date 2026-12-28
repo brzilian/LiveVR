@@ -12,7 +12,8 @@ namespace LiveVR
     /// The LiveVR app in one component (Phase 1). Add it to an empty GameObject in a
     /// scene with the Meta camera rig, passthrough and hand tracking, and press Play.
     ///
-    /// It connects to the bridge and the LiveVR Remote Script, and opens the workspace's
+    /// The first time it opens only the connection panel, to pair with the Mac. After that it
+    /// connects to the bridge and the LiveVR Remote Script by itself, and opens the workspace's
     /// panels: the clip launcher, the mixer, the device macros, the pads and the transport bar, and the
     /// dock that hides them. The palm menu switches between the two workspaces and opens the settings.
     /// Use it instead of SpikeRig (turn the SpikeRig GameObject off, or use another scene):
@@ -21,7 +22,7 @@ namespace LiveVR
     public class LiveVRApp : MonoBehaviour
     {
         [Header("Network")]
-        [Tooltip("Mac IP. Leave empty to find the bridge automatically.")]
+        [Tooltip("Mac IP, for a network where the app doesn't find your Mac. You can type it in the headset, too.")]
         public string macAddress = "";
 
         [Header("Workspace")]
@@ -76,6 +77,13 @@ namespace LiveVR
         DockPanel _dock;
         PalmMenu _menu;
         SettingsPanel _settings;
+        ConnectionPanel _connection;
+        ConnectionBanner _banner;
+        GlassPanel _bannerOn;
+        readonly ConnectionWatch _watch = new ConnectionWatch();
+        bool _started;            // the panels are up; not before it is paired
+        bool _byHand;             // the connection panel was opened from the settings, or to pair
+        float _refusedSince = -1f;
 
         WorkspaceKind _built;  // the workspace whose panels are up
         float _swapAt = -1f;   // when the old ones have shrunk away
@@ -177,6 +185,15 @@ namespace LiveVR
             ClickSound.Attach(gameObject);
             gameObject.AddComponent<RoomDim>();
 
+            gameObject.AddComponent<EditorPointer>();
+            Workspace.Changed += OnWorkspaceChanged;
+            if (_bridge.Mac != null) StartPanels();
+            else OpenConnection(choosing: true);
+        }
+
+        void StartPanels()
+        {
+            _started = true;
             BuildPanels();
             if (showPalmMenu)
             {
@@ -185,9 +202,6 @@ namespace LiveVR
                 _menu.WorkspaceChosen += kind => workspace = kind;
                 _menu.SettingsPressed += ToggleSettings;
             }
-
-            gameObject.AddComponent<EditorPointer>();
-            Workspace.Changed += OnWorkspaceChanged;
         }
 
         void BuildPanels()
@@ -272,6 +286,7 @@ namespace LiveVR
         /// </summary>
         void UpdateWorkspace()
         {
+            if (!_started) return;
             if (_swapAt < 0f)
             {
                 if (workspace == _built) return;
@@ -333,7 +348,87 @@ namespace LiveVR
                 CloseSettings();
                 _menu.Rearm();
             };
+            _settings.connection = () => (_bridge.BridgeName, _watch.Shown == Missing.Nothing);
+            _settings.ConnectionPressed += () =>
+            {
+                var place = _settings.Placement.Here;
+                CloseSettings();
+                _menu.Rearm();
+                OpenConnection(choosing: false, place);
+            };
             _settings.GrowIn();
+        }
+
+        // -- The connection ----------------------------------------------------
+
+        void OpenConnection(bool choosing, Pose? at = null)
+        {
+            CloseConnection();
+            _byHand = choosing || at != null;
+            _connection = OpenPanel<ConnectionPanel>("Connection");
+            _connection.bridge = _bridge;
+            _connection.choosing = choosing;
+            _connection.missing = _watch.Shown;
+            _connection.OpenAt = at; // none: straight ahead
+            _connection.Closed += () =>
+            {
+                CloseConnection();
+                _watch.Close();
+                _refusedSince = float.MaxValue; // asked and turned down: not again until it has worked
+                if (!_started && _bridge.Mac != null) StartPanels();
+            };
+            _connection.GrowIn();
+        }
+
+        void CloseConnection()
+        {
+            if (_connection == null) return;
+            TakeDown(_connection);
+            _connection = null;
+        }
+
+        void UpdateConnection()
+        {
+            float now = Time.unscaledTime;
+            if (!_started) return; // the panel leads the way
+            bool bridgeUp = _bridge.State == BridgeClient.LinkState.Connected;
+            _watch.Step(now, bridgeUp, _live.Connected);
+
+            if (!_bridge.Refused) _refusedSince = -1f;
+            else if (_refusedSince < 0f) _refusedSince = now;
+            else if (now - _refusedSince > 2f && now >= _refusedSince && (_connection == null || !_byHand)) OpenConnection(choosing: true);
+
+            if (_connection != null)
+            {
+                _connection.missing = _watch.Shown;
+                if (!_byHand && !_watch.Panel && !_connection.Busy) CloseConnection();
+            }
+            else if (_watch.Panel) OpenConnection(choosing: false);
+            UpdateBanner();
+        }
+
+        /// <summary>It lies on the panel you most likely look at: the pads if only they stopped.</summary>
+        void UpdateBanner()
+        {
+            GlassPanel on = null;
+            if (_connection == null && (_watch.Banner || _watch.Back) && _swapAt < 0f)
+            {
+                if (_watch.Shown == Missing.Bridge) on = _pads != null && _pads.Shown ? _pads : null;
+                else foreach (var p in Panels()) if (p.Shown) { on = p; break; }
+                if (on != null && (on.Placement == null || !on.Placement.IsPlaced)) on = null;
+            }
+            if (_bannerOn != on || on != null && _banner == null)
+            {
+                if (_banner != null) Destroy(_banner.gameObject);
+                _banner = on != null ? ConnectionBanner.Create(on.transform) : null;
+                _bannerOn = on;
+            }
+            if (_banner == null) return;
+            if (_watch.Back) _banner.Show("Connected again", "Everything shows what Live has now.", true, ConnectionPanel.Green);
+            else if (_watch.Shown == Missing.Live) _banner.Show("Waiting for Live", "It connects when Live answers.", false, GlassPanel.LostAmber);
+            else if (_watch.Shown == Missing.Bridge) _banner.Show("Waiting for the bridge", "Clips and the mixer still work.", false, GlassPanel.LostAmber);
+            else if (_watch.WasUp) _banner.Show("Reconnecting to " + _bridge.BridgeName, "Held notes were let go. Live plays on.", false, GlassPanel.LostAmber);
+            else _banner.Show("Connecting to " + _bridge.BridgeName, "This takes a moment.", false, GlassPanel.LostAmber);
         }
 
         void CloseSettings()
@@ -381,6 +476,7 @@ namespace LiveVR
                 _settings.pressDepth = pressDepthMm / 1000f;
                 _settings.slowGain = faderSlowGain;
             }
+            if (_connection != null) _connection.pressDepth = pressDepthMm / 1000f;
             if (_menu != null)
             {
                 _menu.pressDepth = pressDepthMm / 1000f;
@@ -390,6 +486,7 @@ namespace LiveVR
             Look.SetOpacity(AppSettings.Opacity / 100f);
             UpdateWorkspace(); // the menu changes the field, and so can you in the Inspector while playing
             UpdatePadSize();
+            UpdateConnection();
         }
     }
 }

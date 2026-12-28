@@ -348,6 +348,48 @@ namespace LiveVR.UI
             i.Line(19f, 5f, 5f, 19f, 2.8f);
         });
 
+        /// <summary>A computer.</summary>
+        public static Mesh MacIcon(float size) => Drawn("Mac icon", size, 0f, i =>
+        {
+            i.Line(2.5f, 4.5f, 21.5f, 4.5f, 1.8f);
+            i.Line(2.5f, 16.5f, 21.5f, 16.5f, 1.8f);
+            i.Line(3.4f, 4.5f, 3.4f, 16.5f, 1.8f);
+            i.Line(20.6f, 4.5f, 20.6f, 16.5f, 1.8f);
+            i.Line(8f, 20.5f, 16f, 20.5f, 1.8f);
+        });
+
+        /// <summary>A tick: it works.</summary>
+        public static Mesh CheckIcon(float size) => Drawn("Check icon", size, 0f, i =>
+        {
+            i.Line(4f, 12.5f, 10f, 18.5f, 3f);
+            i.Line(10f, 18.5f, 20.5f, 6f, 3f);
+        });
+
+        /// <summary>A broken circle, to turn while waiting.</summary>
+        public static Mesh WaitIcon(float size) => Drawn("Wait icon", size, 0f, i =>
+        {
+            for (int k = 0; k < 4; k++) i.Arc(12f, 12f, 8.5f, k * 90f, k * 90f + 52f, 2.6f);
+        });
+
+        /// <summary>It leads to another page.</summary>
+        public static Mesh NextIcon(float size) => Drawn("Next icon", size, 0f, i =>
+        {
+            i.Line(9f, 5.5f, 15.5f, 12f, 2f);
+            i.Line(15.5f, 12f, 9f, 18.5f, 2f);
+        });
+
+        /// <summary>Rubs out the last digit.</summary>
+        public static Mesh DeleteIcon(float size) => Drawn("Delete icon", size, 0f, i =>
+        {
+            i.Line(8.5f, 5f, 21f, 5f, 1.8f);
+            i.Line(21f, 5f, 21f, 19f, 1.8f);
+            i.Line(21f, 19f, 8.5f, 19f, 1.8f);
+            i.Line(8.5f, 19f, 2.5f, 12f, 1.8f);
+            i.Line(2.5f, 12f, 8.5f, 5f, 1.8f);
+            i.Line(12f, 9.5f, 17f, 14.5f, 1.8f);
+            i.Line(17f, 9.5f, 12f, 14.5f, 1.8f);
+        });
+
         /// <summary>An open arrowhead, up or down.</summary>
         public static Mesh ChevronIcon(float size, bool up) => Drawn(up ? "Up icon" : "Down icon", size, 0f, i =>
         {

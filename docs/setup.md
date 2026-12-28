@@ -157,13 +157,20 @@ connected.
    the pads sit level at your right index fingertip. Use this to rest the pads on
    a desk for the acoustic test in the latency plan.
 
+**Pairing.** The bridge and the Live script only answer headsets that are paired. `SpikeRig` has no
+screen for that: build the scene with **LiveVR App** once and [pair there](connection.md). The test rig
+in the same Unity project then uses the same pairing. The Editor pairs separately from the Quest.
+
 Then follow [the latency plan](phase0-latency-plan.md).
 
 ## Troubleshooting
 
 | Symptom | Likely cause |
 | --- | --- |
-| Readout stays on "searching the network" | Router blocks broadcasts, or client isolation (guest network). Type the Mac's IP into SpikeRig's Mac Address. Check Internet Access = Require. |
+| Readout says "not paired yet" | Pair once with **LiveVR App**, see [Connection](connection.md). |
+| Paired and connected, but Live shows nothing and the bridge plays notes | The Remote Script is older than the app. Copy it again and restart Live. |
+| The panel never lets you type a code: "Update the bridge on this Mac first" | The bridge that answers is from before pairing. Stop it, copy the new `bridge/` folder and start that one. |
+| Readout stays on "searching the network" | Router blocks broadcasts, or client isolation (guest network). Type the Mac's IP into SpikeRig's Mac Address, or on the connection screen in **LiveVR App**. Check Internet Access = Require. |
 | Bridge connected but no sound | Live's IAC input doesn't have Track on, the drum track isn't armed or its MIDI From is wrong. `python -m livevr_bridge -v` shows whether notes arrive. |
 | "Live: no reply from the LiveVR script" | LiveVR not chosen as a control surface, another app holds UDP 9010 (e.g. AbletonOSC uses 11000, so that's fine), or Live was denied Local Network access. |
 | Stuck note | The bridge releases held notes after 1.5 s without packets, and when the app is paused. Report it if one stays stuck. |

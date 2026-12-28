@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import ipaddress
 import logging
 import selectors
 import socket
@@ -12,6 +13,7 @@ from pathlib import Path
 
 from . import protocol as p
 from .midi_out import MidiSink, note_message, panic
+from .pairing import PairingCode, PairingStore
 from .stats import summarize, verdict
 
 log = logging.getLogger("livevr.bridge")
@@ -26,6 +28,19 @@ def now_us() -> int:
     return time.perf_counter_ns() // 1000
 
 
+def is_local(host: str) -> bool:
+    ip = ipaddress.ip_address(host)
+    return ip.is_private or ip.is_loopback or ip.is_link_local
+
+
+@dataclass
+class Client:
+    """A paired headset that has said who it is, at the address it said it from."""
+    name: str
+    key: bytes
+    last_packet_at: float
+
+
 @dataclass
 class BridgeConfig:
     host: str = "0.0.0.0"
@@ -38,6 +53,7 @@ class BridgeConfig:
     dropout_s: float = 1.5
     log_dir: Path | None = DEFAULT_LOG_DIR
     summary_every: int = 20
+    pairing_file: Path | None = None  # None: the one Live's script reads
 
 
 CSV_HEADER = [
@@ -50,11 +66,16 @@ class Bridge:
     def __init__(self, config: BridgeConfig, sink: MidiSink) -> None:
         self.cfg = config
         self.sink = sink
-        self.held: set[tuple[int, int]] = set()
+        self.store = PairingStore(config.pairing_file)
+        self.code = PairingCode()
+        self.clients: dict[tuple[str, int], Client] = {}
+        self._pair_reply: tuple[tuple[str, int], int, bytes] | None = None
+        self._pair_name = "Headset"
+        self._told: set[str] = set()  # addresses already reported as not paired
+        self.held: dict[tuple[int, int], tuple[str, int]] = {}  # note -> who holds it
         self.latencies_ms: list[float] = []
         self.bridge_ms: list[float] = []
-        self.last_packet_at = 0.0
-        self.headset: tuple[str, int] | None = None
+        self._looking: str | None = None
         self._csv_file = None
         self._csv = None
         self.csv_path: Path | None = None
@@ -100,19 +121,95 @@ class Bridge:
         except p.ProtocolError as exc:
             log.debug("Ignoring packet from %s: %s", addr, exc)
             return
-        self.last_packet_at = time.monotonic()
+        client = self.clients.get(addr)
+        if client is not None:
+            client.last_packet_at = time.monotonic()
 
-        if isinstance(pkt, p.Note):
-            self._on_note(pkt, t_rx, addr, sock)
-        elif isinstance(pkt, p.Ping):
-            sock.sendto(p.Pong(pkt.seq, pkt.t0_us, t_rx, now_us()).pack(), addr)
+        if isinstance(pkt, (p.Note, p.Ping, p.Bye)):
+            if client is None:
+                self._report_stranger(addr)
+            elif isinstance(pkt, p.Note):
+                self._on_note(pkt, t_rx, addr, sock)
+            elif isinstance(pkt, p.Ping):
+                sock.sendto(p.Pong(pkt.seq, pkt.t0_us, t_rx, now_us()).pack(), addr)
+            else:
+                log.info("%s at %s said goodbye.", client.name, addr[0])
+                self.release_all("headset left", addr)
+        elif not is_local(addr[0]):
+            log.debug("Ignoring %s: not on the local network", addr[0])
         elif isinstance(pkt, p.Discover):
-            sock.sendto(p.Hello(self.cfg.notes_port, self.cfg.osc_port, self.cfg.name).pack(), addr)
-            if self.headset is None or self.headset[0] != addr[0]:
+            sock.sendto(p.Hello(self.cfg.notes_port, self.cfg.osc_port, self.cfg.name, self.store.bridge_id).pack(), addr)
+            if self._looking != addr[0]:
+                self._looking = addr[0]
                 log.info("Headset at %s is looking for the bridge; replied.", addr[0])
-        elif isinstance(pkt, p.Bye):
-            log.info("Headset at %s said goodbye.", addr[0])
-            self.release_all("headset left")
+        elif isinstance(pkt, p.Connect):
+            sock.sendto(p.ConnectAck(self._connect(pkt.key, addr)).pack(), addr)
+        elif isinstance(pkt, (p.PairAsk, p.PairCode)):
+            self._pair(pkt, addr, sock)
+
+    def _report_stranger(self, addr: tuple[str, int]) -> None:
+        # Also what a paired headset is for a moment after the bridge was restarted.
+        if addr[0] not in self._told:
+            self._told.add(addr[0])
+            log.info("Ignoring %s until it connects as a paired headset. If that doesn't happen, "
+                     "the headset app may be older than this bridge.", addr[0])
+
+    # -- pairing -----------------------------------------------------------
+
+    def _connect(self, key: bytes, addr: tuple[str, int]) -> bool:
+        name = self.store.find(key)
+        if name is None:
+            if self.clients.pop(addr, None):
+                self.release_all("no longer paired", addr)
+            if addr[0] not in self._told:
+                self._told.add(addr[0])
+                log.info("The headset at %s isn't paired with this Mac.", addr[0])
+            return False
+        if addr not in self.clients:
+            # The app was started again: what it held on its old port is over.
+            for old in [a for a, c in self.clients.items() if c.key == key]:
+                self.release_all("headset connected again", old)
+                del self.clients[old]
+            log.info("%s connected from %s.", name, addr[0])
+        self.clients[addr] = Client(name, key, time.monotonic())
+        self._told.discard(addr[0])
+        return True
+
+    def _pair(self, pkt: p.PairAsk | p.PairCode, addr: tuple[str, int], sock: socket.socket) -> None:
+        if self._pair_reply is not None and self._pair_reply[:2] == (addr, pkt.seq):
+            sock.sendto(self._pair_reply[2], addr)  # our answer was lost; don't count the try twice
+            return
+        key = bytes(16)
+        if isinstance(pkt, p.PairAsk):
+            self._pair_name = "".join(c for c in pkt.device if c.isprintable()) or "Headset"
+            if not self.code.active:
+                self.code.make()
+            self._show_code("A headset at %s wants to pair." % addr[0])
+            status = p.PAIR_TYPE_CODE
+        else:
+            result = self.code.attempt(pkt.code)
+            if result is None:
+                return  # it asks again
+            if result == "ok":
+                key = self.store.add(self._pair_name)
+                log.info("Paired with %s at %s. It connects by itself from now on.", self._pair_name, addr[0])
+                status = p.PAIR_OK
+            elif result == "wrong":
+                log.info("That code was wrong.")
+                status = p.PAIR_WRONG
+            else:
+                self._show_code("That code was wrong or too old. Here is a new one.")
+                status = p.PAIR_NEW_CODE
+        reply = p.PairReply(pkt.seq, status, key).pack()
+        self._pair_reply = (addr, pkt.seq, reply)
+        sock.sendto(reply, addr)
+
+    def _show_code(self, why: str) -> None:
+        code = self.code.code
+        log.info("%s\n\n    Pairing code:  %s %s\n\n    Type it in the headset. It changes after 5 wrong tries.\n",
+                 why, code[:3], code[3:])
+
+    # -- notes -------------------------------------------------------------
 
     def _on_note(self, n: p.Note, t_rx: int, addr: tuple[str, int], sock: socket.socket) -> None:
         # The fast path: MIDI out first, everything else afterwards.
@@ -122,12 +219,9 @@ class Bridge:
 
         key = (n.channel, n.note)
         if n.velocity:
-            self.held.add(key)
+            self.held[key] = addr
         else:
-            self.held.discard(key)
-        if self.headset != addr:
-            self.headset = addr
-            log.info("Receiving notes from %s:%d", *addr)
+            self.held.pop(key, None)
 
         press_ms = (t_midi - (n.t_press_us + n.clock_offset_us)) / 1000.0 if n.offset_valid else None
         bridge_ms = (t_midi - t_rx) / 1000.0
@@ -149,14 +243,21 @@ class Bridge:
         log.debug("note %s vel %s seq %s press->MIDI %s ms", n.note, n.velocity, n.seq,
                   f"{press_ms:.2f}" if press_ms is not None else "?")
 
-    def release_all(self, why: str) -> None:
-        if self.held:
-            log.warning("Releasing %d held note(s): %s", len(self.held), why)
-            panic(self.sink, self.held)
+    def release_all(self, why: str, addr: tuple[str, int] | None = None) -> None:
+        """Lets go of every held note, or of those one headset holds."""
+        notes = {n for n, by in self.held.items() if addr is None or by == addr}
+        if notes:
+            log.warning("Releasing %d held note(s): %s", len(notes), why)
+            panic(self.sink, set(notes))
+            for n in notes:
+                self.held.pop(n, None)
 
     def check_dropout(self) -> None:
-        if self.held and time.monotonic() - self.last_packet_at > self.cfg.dropout_s:
-            self.release_all(f"no packets from the headset for {self.cfg.dropout_s:.1f} s")
+        now = time.monotonic()
+        for addr in set(self.held.values()):
+            client = self.clients.get(addr)
+            if client is None or now - client.last_packet_at > self.cfg.dropout_s:
+                self.release_all(f"no packets from the headset for {self.cfg.dropout_s:.1f} s", addr)
 
     # -- loop --------------------------------------------------------------
 

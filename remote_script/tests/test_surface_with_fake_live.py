@@ -1,10 +1,13 @@
 """Runs the real surface.py against a stand-in for Live's ControlSurface base class."""
 
+import json
 import socket
 import sys
 import types
 from pathlib import Path
 from types import SimpleNamespace as NS
+
+import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -35,6 +38,47 @@ def install_fake_live():
     sys.modules["ableton.v2.control_surface"].ControlSurface = FakeControlSurface
 
 
+KEY = "ab" * 16
+
+
+@pytest.fixture(autouse=True)
+def paired(tmp_path, monkeypatch):
+    from LiveVR import pairing
+    f = tmp_path / "paired.json"
+    f.write_text(json.dumps({"bridge_id": "x", "devices": [{"name": "Quest 3", "key": KEY}]}))
+    monkeypatch.setattr(pairing, "PATH", str(f))
+    return f
+
+
+def test_surface_ignores_headsets_that_are_not_paired(paired):
+    install_fake_live()
+    from LiveVR.surface import LiveVRSurface
+
+    log = []
+    surface = LiveVRSurface(None)
+    song = NS(stop_all_clips=lambda: log.append("stop"))
+    surface._song = song
+    quest, other = ("192.168.1.30", 9011), ("192.168.1.31", 9011)
+    try:
+        surface._handle("/livevr/stop_all", [], quest)
+        surface._handle("/livevr/ping", [1], quest)
+        surface._handle("/livevr/hello", [9011, 8, 8], quest)          # an app from before pairing
+        surface._handle("/livevr/hello", [9011, 8, 8, "00" * 16], quest)
+        surface._handle("/livevr/stop_all", [], quest)
+        assert log == [] and surface._headset is None
+        surface._handle("/livevr/hello", [9011, 8, 8, KEY], quest)
+        surface._handle("/livevr/stop_all", [], quest)
+        assert log == ["stop"] and surface._headset == quest
+        surface._handle("/livevr/hello", [9011, 8, 8, "00" * 16], other)  # doesn't push the paired one out
+        surface._handle("/livevr/stop_all", [], other)
+        assert log == ["stop"] and surface._headset == quest
+        paired.write_text("not json")
+        surface._handle("/livevr/hello", [9011, 8, 8, KEY], other)
+        assert surface._headset == quest
+    finally:
+        surface.disconnect()
+
+
 def test_surface_registers_headset_reports_state_and_fires_clips():
     install_fake_live()
     from LiveVR import osc
@@ -55,7 +99,7 @@ def test_surface_registers_headset_reports_state_and_fires_clips():
     port = headset.getsockname()[1]
     try:
         dest = ("127.0.0.1", 9010)
-        headset.sendto(osc.encode("/livevr/hello", port, 1, 1), dest)
+        headset.sendto(osc.encode("/livevr/hello", port, 1, 1, KEY), dest)
         headset.sendto(osc.encode("/livevr/ping", 7), dest)
         headset.sendto(osc.encode("/livevr/clip/fire", 0, 0), dest)
         import time
@@ -108,7 +152,7 @@ def test_surface_session_commands_and_ring_highlight():
     port = headset.getsockname()[1]
     try:
         dest = ("127.0.0.1", 9010)
-        for msg in [osc.encode("/livevr/hello", port, 8, 8),
+        for msg in [osc.encode("/livevr/hello", port, 8, 8, KEY),
                     osc.encode("/livevr/clip/fire", 0, 0),   # empty, armed: records
                     osc.encode("/livevr/clip/fire", 1, 0),   # empty, not armed: Live stops the track
                     osc.encode("/livevr/track/stop", 1),

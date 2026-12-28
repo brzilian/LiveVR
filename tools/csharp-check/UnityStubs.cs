@@ -83,7 +83,7 @@ namespace Oculus.Interaction.Input {
 }
 
 namespace TMPro {
-  public enum TextAlignmentOptions { BottomLeft, Left, Center, Right }
+  public enum TextAlignmentOptions { TopLeft, BottomLeft, Left, Center, Right }
   public enum TextWrappingModes { NoWrap, Normal }
   public enum TextOverflowModes { Overflow, Ellipsis }
   public class TextMeshPro : UnityEngine.MonoBehaviour { public string text; public float fontSize; public UnityEngine.Color color; public TextAlignmentOptions alignment; public UnityEngine.RectTransform rectTransform;

@@ -6,7 +6,9 @@ through the bridge app and the IAC bus instead. Control and state are fine at
 this rate.
 
 Messages in (UDP 9010):
-  /livevr/hello  [i reply_port] [i width] [i height]   register the headset, get full state
+  /livevr/hello  i reply_port i width i height s key   register the headset, get full state
+      key is what it got when it was paired with the bridge (see pairing.py). Everything
+      else is ignored from an address that hasn't sent a hello with a paired key.
   /livevr/ping   i seq                                 answered with /livevr/pong i seq
   /livevr/clip/fire   i col i row                      fire a slot in the window, as Live does
   /livevr/track/stop  i col
@@ -70,6 +72,7 @@ import socket
 from ableton.v2.control_surface import ControlSurface
 
 from . import osc
+from .pairing import is_paired
 from .pads import PadsMirror
 from .state import SetMirror, rack_beside, rack_macros
 
@@ -97,6 +100,8 @@ class LiveVRSurface(ControlSurface):
         self._start_logging()
         self._mirror = SetMirror()
         self._headset = None
+        self._allowed = {}   # address -> its key
+        self._refused = None  # the last address turned away, so it is reported once
         self._workspace = "perform"
         self._highlight = None
         self._mixer_error = None
@@ -263,7 +268,35 @@ class LiveVRSurface(ControlSurface):
 
     # -- commands ----------------------------------------------------------
 
+    def _may(self, address, args, addr):
+        """Only paired headsets get in, and only from the address they said hello from."""
+        if address != "/livevr/hello":
+            return addr in self._allowed
+        key = str(args[3]) if len(args) >= 4 else ""
+        try:
+            paired = is_paired(key)
+        except (OSError, ValueError) as exc:
+            paired = False
+            if self._refused != addr:
+                logger.error("Could not read the paired headsets: %s", exc)
+        if paired:
+            # One address for each headset: its old one is free for another device now.
+            self._allowed = {a: k for a, k in self._allowed.items() if k != key}
+            self._allowed[addr] = key
+            self._refused = None
+            return True
+        self._allowed.pop(addr, None)
+        if self._headset is not None and self._headset[0] == addr[0]:
+            self._headset = None
+        if self._refused != addr:
+            self._refused = addr
+            logger.info("Refused %s:%d: not paired with the bridge on this Mac", *addr)
+            self.show_message("LiveVR: a headset that isn't paired tried to connect (%s)" % addr[0])
+        return False
+
     def _handle(self, address, args, addr):
+        if not self._may(address, args, addr):
+            return
         song = self._live_song()
         if address in EDIT_COMMANDS and self._workspace == "perform":
             logger.info("Refused %s: editing is locked in Perform", address)
@@ -280,8 +313,6 @@ class LiveVRSurface(ControlSurface):
             logger.info("Headset registered at %s:%d", *self._headset)
             self.show_message("LiveVR: headset connected (%s)" % addr[0])
         elif address == "/livevr/ping":
-            if self._headset is None:
-                self._headset = (addr[0], DEFAULT_REPLY_PORT)
             self._send("/livevr/pong", [int(args[0]) if args else 0])
         elif address == "/livevr/clip/fire":
             # Same as clicking the slot in Live: a clip launches; an empty slot records on an

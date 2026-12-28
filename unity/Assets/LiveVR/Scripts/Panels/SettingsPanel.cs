@@ -10,8 +10,9 @@ namespace LiveVR.Panels
 {
     /// <summary>
     /// The settings, opened from the palm menu: pad size, pad velocity, panel opacity, the room,
-    /// the pressing hand and the click sound. Changes apply at once and are remembered, the same
-    /// for both workspaces (see <see cref="AppSettings"/>). It works without Live, too.
+    /// the pressing hand and the click sound, and which Mac it is connected to. Changes
+    /// apply at once and are remembered, the same for both workspaces (see <see cref="AppSettings"/>).
+    /// It works without Live, too.
     ///
     /// The panel opens where the menu was, over whatever is there: that part of the other panels
     /// ignores touches until this one closes or moves away. It has the usual move handle, but its
@@ -20,12 +21,17 @@ namespace LiveVR.Panels
     public class SettingsPanel : GlassPanel
     {
         const float Mm = 0.001f;
-        const float PanelWidth = 340f, PanelDepth = 246f, FirstRow = 40f, Pitch = 34f, Row = 24f; // mm
+        const float PanelWidth = 340f, PanelDepth = 280f, FirstRow = 40f, Pitch = 34f, Row = 24f; // mm
         const float ChoicesX = 120f, ChoicesWidth = 206f, ChoiceGap = 8f, SliderX = 126f, SliderWidth = 156f;
         const float LabelShare = 0.7f; // cap height of a font size, as on the design
 
         [Tooltip("Slider feel: share of the finger's movement that counts when it moves slowly.")]
         public float slowGain = 0.35f;
+
+        /// <summary>The Mac on the last row, and whether everything on it answers.</summary>
+        public Func<(string name, bool ok)> connection;
+        /// <summary>Details was pressed: show the connection panel.</summary>
+        public event Action ConnectionPressed;
 
         /// <summary>The cross was pressed.</summary>
         public event Action Closed;
@@ -50,6 +56,8 @@ namespace LiveVR.Panels
         PanelCover _cover;
         TextMeshPro _sound; // what became of the click, after its setting was touched
         bool _soundTouched;
+        TextMeshPro _mac;
+        MeshRenderer _macOk, _macWait;
 
         public override bool OnTop => true;
 
@@ -77,6 +85,14 @@ namespace LiveVR.Panels
             });
             _sound = Label("", 80f, 9f, 206f, 20f, 5.8f, TextAlignmentOptions.Right);
             _sound.color = Look.TextDim;
+
+            Label("Connection", 14f, RowY(6), 100f, Row, 7.6f);
+            var icon = At(ChoicesX, RowY(6), 14f, Row, GlassTop);
+            _macOk = Look.Shape(transform, "Connected", ShapeMesh.CheckIcon(0.014f), ConnectionPanel.Green);
+            _macWait = Look.Shape(transform, "Not connected", ShapeMesh.WaitIcon(0.014f), LostAmber);
+            _macOk.transform.localPosition = _macWait.transform.localPosition = icon + new Vector3(0, 0.0004f, 0);
+            _mac = Label("", 140f, RowY(6), 110f, Row, 7.6f);
+            Button("Connection details", 257f, RowY(6), 69f, Row, "Details", () => false, () => ConnectionPressed?.Invoke());
 
             Targets = _choices.ConvertAll(c => c.Button.Target).ToArray();
             _cover = new PanelCover(this);
@@ -155,6 +171,10 @@ namespace LiveVR.Panels
             string sound = _soundTouched ? ClickSound.Report() : "";
             if (sound.Length == 0) _soundTouched = false;
             SetText(_sound, sound);
+            var mac = connection != null ? connection() : ("", false);
+            SetText(_mac, mac.Item1);
+            _macOk.enabled = mac.Item2;
+            _macWait.enabled = !mac.Item2;
             foreach (var c in _choices)
             {
                 var target = c.Button.Target;
