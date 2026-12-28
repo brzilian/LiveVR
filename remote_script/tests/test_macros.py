@@ -70,6 +70,7 @@ def surface(song):
     s._song = song
     s.sent = []
     s._headset = ("127.0.0.1", 9)
+    s._allowed[s._headset] = "test"
     s._send = lambda address, args: s.sent.append((address, args))
     list(s._mirror.macros(song))
     yield s

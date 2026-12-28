@@ -43,7 +43,7 @@ namespace LiveVR.Panels
         public const float SwapSeconds = 0.13f;
         const float ShowSeconds = 0.28f, ShrunkTo = 0.08f, EdgeLine = 0.0008f;
 
-        protected static readonly Color LostAmber = new Color(1f, 0.69f, 0.23f);
+        public static readonly Color LostAmber = new Color(1f, 0.69f, 0.23f);
 
         protected Workspace.Sizes S;
         protected float Width, Depth;
@@ -313,7 +313,7 @@ namespace LiveVR.Panels
             }
             else
             {
-                _status.text = "Reconnecting to Live...";
+                _status.text = "Reconnecting";
                 _status.color = LostAmber;
             }
             return (connected ? 1f : 0.4f) * CoverDim; // spec: on a drop, panels dim to 40% and ignore touches

@@ -25,6 +25,15 @@ NOTE_ACK = 4
 DISCOVER = 5
 HELLO = 6
 BYE = 7
+# Pairing. A headset sends CONNECT with the key it got when it was paired; until that is
+# accepted the bridge ignores its notes and pings.
+CONNECT = 8
+CONNECT_ACK = 9
+PAIR_ASK = 10     # "show me a code"
+PAIR_CODE = 11    # "is it this one?"
+PAIR_REPLY = 12
+
+PAIR_TYPE_CODE, PAIR_WRONG, PAIR_NEW_CODE, PAIR_OK = 1, 2, 3, 4
 
 # Bit 0 of Note.flags: clock_offset_us holds a real estimate.
 FLAG_OFFSET_VALID = 0x01
@@ -33,7 +42,12 @@ _HEADER = struct.Struct("<2sBB")
 _NOTE = struct.Struct("<2sBBIqqBBBB")       # 28 bytes
 _PING = struct.Struct("<2sBBIq")            # 16 bytes
 _PONG = struct.Struct("<2sBBIqqq")          # 32 bytes (also NOTE_ACK)
-_HELLO = struct.Struct("<2sBBHH")           # 8 bytes + UTF-8 name
+_HELLO = struct.Struct("<2sBBHH")           # 8 bytes + UTF-8 name, a zero byte, the bridge's id
+_CONNECT = struct.Struct("<2sBB16s")        # 20 bytes
+_CONNECT_ACK = struct.Struct("<2sBBB")      # 5 bytes
+_PAIR_ASK = struct.Struct("<2sBBI")         # 8 bytes + UTF-8 device name
+_PAIR_CODE = struct.Struct("<2sBBI6s")      # 14 bytes
+_PAIR_REPLY = struct.Struct("<2sBBIB16s")   # 25 bytes; the key is zeros unless PAIR_OK
 
 DEFAULT_NOTES_PORT = 9000
 DEFAULT_DISCOVERY_PORT = 9002
@@ -106,9 +120,11 @@ class Hello:
     notes_port: int
     osc_port: int
     name: str
+    bridge_id: str = ""  # empty: a bridge from before pairing
 
     def pack(self) -> bytes:
-        return _HELLO.pack(MAGIC, VERSION, HELLO, self.notes_port, self.osc_port) + self.name.encode("utf-8")[:64]
+        return _HELLO.pack(MAGIC, VERSION, HELLO, self.notes_port, self.osc_port) + self.name.encode("utf-8")[:64] \
+            + (b"\0" + self.bridge_id.encode("ascii") if self.bridge_id else b"")
 
 
 @dataclass
@@ -117,7 +133,51 @@ class Bye:
         return _HEADER.pack(MAGIC, VERSION, BYE)
 
 
-Packet = Union[Note, Ping, Pong, NoteAck, Discover, Hello, Bye]
+@dataclass
+class Connect:
+    key: bytes
+
+    def pack(self) -> bytes:
+        return _CONNECT.pack(MAGIC, VERSION, CONNECT, self.key)
+
+
+@dataclass
+class ConnectAck:
+    ok: bool
+
+    def pack(self) -> bytes:
+        return _CONNECT_ACK.pack(MAGIC, VERSION, CONNECT_ACK, 1 if self.ok else 0)
+
+
+@dataclass
+class PairAsk:
+    seq: int  # the same when the packet is sent again, so it is answered the same
+    device: str
+
+    def pack(self) -> bytes:
+        return _PAIR_ASK.pack(MAGIC, VERSION, PAIR_ASK, self.seq) + self.device.encode("utf-8")[:64]
+
+
+@dataclass
+class PairCode:
+    seq: int
+    code: str
+
+    def pack(self) -> bytes:
+        return _PAIR_CODE.pack(MAGIC, VERSION, PAIR_CODE, self.seq, self.code.encode("ascii"))
+
+
+@dataclass
+class PairReply:
+    seq: int
+    status: int
+    key: bytes = bytes(16)
+
+    def pack(self) -> bytes:
+        return _PAIR_REPLY.pack(MAGIC, VERSION, PAIR_REPLY, self.seq, self.status, self.key)
+
+
+Packet = Union[Note, Ping, Pong, NoteAck, Discover, Hello, Bye, Connect, ConnectAck, PairAsk, PairCode, PairReply]
 
 
 def unpack(data: bytes) -> Packet:
@@ -144,9 +204,22 @@ def unpack(data: bytes) -> Packet:
             return Discover()
         if ptype == HELLO:
             _, _, _, np_, op = _HELLO.unpack_from(data)
-            return Hello(np_, op, data[_HELLO.size:].decode("utf-8", "replace"))
+            name, _, bridge_id = data[_HELLO.size:].decode("utf-8", "replace").partition("\0")
+            return Hello(np_, op, name, bridge_id)
         if ptype == BYE:
             return Bye()
+        if ptype == CONNECT:
+            return Connect(_CONNECT.unpack_from(data)[3])
+        if ptype == CONNECT_ACK:
+            return ConnectAck(_CONNECT_ACK.unpack_from(data)[3] == 1)
+        if ptype == PAIR_ASK:
+            return PairAsk(_PAIR_ASK.unpack_from(data)[3], data[_PAIR_ASK.size:].decode("utf-8", "replace"))
+        if ptype == PAIR_CODE:
+            _, _, _, seq, code = _PAIR_CODE.unpack_from(data)
+            return PairCode(seq, code.decode("ascii", "replace"))
+        if ptype == PAIR_REPLY:
+            _, _, _, seq, status, key = _PAIR_REPLY.unpack_from(data)
+            return PairReply(seq, status, key)
     except struct.error as exc:
         raise ProtocolError(f"truncated packet of type {ptype}") from exc
     raise ProtocolError(f"unknown packet type {ptype}")

@@ -46,6 +46,7 @@ its starting value, and the slider catches on it.
 | Room | **Clear**, Dimmed | Dimmed darkens the room by about half behind the panels. |
 | I press with | Left hand, **Right hand** | Moves the menu and the long recenter pinch to your other hand. Panels stay where they are. |
 | Click sound | Off, **Soft**, Loud | In the headset, for buttons. Pads and clips never click. When you choose Soft or Loud, the top of the panel says whether the click is playing and how loud the headset is set, or what is wrong. |
+| Connection | Details | The Mac it is connected to, and a page with both links, their speed and **Use another Mac**. See [Connection](connection.md). |
 
 The panel stays where it opened when you lower your hand, and has the usual
 [move handle](move-panels.md). Where it lies over another panel, that part is hidden and can't be
@@ -71,7 +72,8 @@ UNITY_PROJECT="/Volumes/1Tb/Unity Projects/livevrtest"
 cp -R LiveVR-main/unity/Assets/LiveVR/ "$UNITY_PROJECT/Assets/LiveVR/"
 ```
 
-The bridge and Live's Remote Script haven't changed.
+The bridge and Live's Remote Script have changed since, for pairing: copy those too, as in
+[Connection](connection.md#1-get-the-files-mac-zsh).
 
 ### 2. Unity
 

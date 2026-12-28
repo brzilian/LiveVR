@@ -6,6 +6,8 @@ and to measure the network leg from another machine on the same Wi-Fi.
 
     python3 tools/fake_headset.py                 # find the bridge by broadcast
     python3 tools/fake_headset.py --host 192.168.1.20 --taps 200 --rate 8
+
+On the bridge's own Mac it pairs itself. From another computer it asks for the code.
 """
 
 from __future__ import annotations
@@ -20,6 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "bridge"))
 
 from livevr_bridge import protocol as p  # noqa: E402
 from livevr_bridge.clocksync import ClockSync  # noqa: E402
+from livevr_bridge.pairing import PairingStore  # noqa: E402
 from livevr_bridge.stats import summarize, verdict  # noqa: E402
 
 
@@ -94,6 +97,39 @@ def recv_until(sock: socket.socket, want_type: type, seq: int, timeout_s: float)
             return pkt, t
 
 
+def ask(sock: socket.socket, dest: tuple[str, int], pkt, want_type: type, timeout_s: float = 5.0):
+    """Send until there is an answer of want_type."""
+    end = time.monotonic() + timeout_s
+    while time.monotonic() < end:
+        sock.sendto(pkt.pack(), dest)
+        sock.settimeout(0.5)
+        try:
+            reply = p.unpack(sock.recvfrom(512)[0])
+        except (OSError, p.ProtocolError):
+            continue
+        if isinstance(reply, want_type) and getattr(reply, "seq", None) == getattr(pkt, "seq", None):
+            return reply
+    raise SystemExit("The bridge doesn't answer. Is it running, and is it this version?")
+
+
+def connect(sock: socket.socket, dest: tuple[str, int]) -> None:
+    if ask(sock, dest, p.Connect(PairingStore().key_for("Test tools on this Mac")), p.ConnectAck).ok:
+        return
+    seq = 1
+    reply = ask(sock, dest, p.PairAsk(seq, socket.gethostname()), p.PairReply)
+    while reply.status != p.PAIR_OK:
+        code = "".join(input("Pairing code shown by the bridge: ").split())
+        if len(code) != 6 or not code.isdigit():
+            print("It has six digits.")
+            continue
+        seq += 1
+        reply = ask(sock, dest, p.PairCode(seq, code), p.PairReply)
+        if reply.status != p.PAIR_OK:
+            print("That is not the code.")
+    if not ask(sock, dest, p.Connect(reply.key), p.ConnectAck).ok:
+        raise SystemExit("The bridge didn't accept the key it just gave.")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--host", help="bridge IP (default: find it by broadcast)")
@@ -116,6 +152,7 @@ def main() -> None:
         print(f"Found bridge '{hello.name}' at {host} (notes {hello.notes_port}, OSC {hello.osc_port})")
     dest = (host, notes_port)
 
+    connect(sock, dest)
     sync = ClockSync()
     for seq in range(20):
         t0 = now_us()

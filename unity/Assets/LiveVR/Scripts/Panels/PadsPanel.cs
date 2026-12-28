@@ -468,7 +468,7 @@ namespace LiveVR.Panels
             // Pressed but not dragged, a pad that follows the settings goes on doing so.
             if (_mode == Note) { if (_noteVelocity > 0) Save("Velocity", _noteVelocity); }
             else if (_bank != null && _velocities[DrumPlace(pad)] > 0) Save(VelocityKey(DrumPlace(pad)), _velocities[DrumPlace(pad)]);
-            if (_setVelocity && Still && live.Connected && TryGetNote(pad, out int note)) On(pad, note, Time.unscaledTime + 0.22f);
+            if (_setVelocity && Still && TryGetNote(pad, out int note)) On(pad, note, Time.unscaledTime + 0.22f);
         }
 
         /// <summary>Each drum has its velocity; in Note mode there is one for all.</summary>
@@ -512,7 +512,8 @@ namespace LiveVR.Panels
         void Update()
         {
             if (_pads == null || live == null) return;
-            bool connected = live.Connected;
+            // Notes go through the bridge, everything else through Live.
+            bool connected = live.Connected && (bridge == null || bridge.State == BridgeClient.LinkState.Connected);
             float dim = UpdateChrome(connected);
             var track = live.PadsTrack;
             UpdateKey();

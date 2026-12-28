@@ -50,7 +50,7 @@ namespace LiveVR.UI
                         _sb.AppendLine("Bridge: LOST, searching again");
                         break;
                     default:
-                        _sb.AppendLine(bridge.Bridge == null ? "Bridge: searching the network..." : "Bridge: waiting for reply...");
+                        _sb.AppendLine(bridge.Mac == null ? "Bridge: not paired yet (use the LiveVR App component)" : "Bridge: waiting for reply...");
                         break;
                 }
                 var p = bridge.PressToMidi;

@@ -105,7 +105,12 @@ namespace LiveVR.Net
             public bool Queued;
         }
 
-        public bool Connected => Time.unscaledTime - _lastMessage < 3f;
+        /// <summary>
+        /// Live can be busy for a second or two, so it gets 3 s. When the bridge has just gone quiet
+        /// too it is the network, and there is no need to wait that long.
+        /// </summary>
+        public bool Connected => Time.unscaledTime - _lastMessage <
+            (bridge != null && bridge.State == BridgeClient.LinkState.Lost && bridge.LostFor < 3f ? BridgeClient.QuietAfter : 3f);
         public float Tempo { get; private set; } = 120f;
         public bool IsPlaying { get; private set; }
         public int Beat { get; private set; } = -1;
@@ -179,6 +184,7 @@ namespace LiveVR.Net
 
         UdpEndpoint _udp;
         float _lastMessage = -100f, _nextHello, _nextPing;
+        IPAddress _mac;
         bool _wasConnected;
         int _padsMode = -1; // what the pads panel asked for; -1: there is no such panel
         float _nextPadsMode, _lastPads;
@@ -335,8 +341,17 @@ namespace LiveVR.Net
         {
             if (_udp == null) return;
             float now = Time.unscaledTime;
+            var mac = Target?.Address;
+            if (!Equals(mac, _mac)) // paired with another Mac, or this one has a new address
+            {
+                _mac = mac;
+                _lastMessage = -100f;
+                _nextHello = 0f;
+            }
             while (_udp.Inbox.TryDequeue(out var d))
             {
+                // The Mac it was paired with before may still be sending.
+                if (d.From != null && !d.From.Address.Equals(mac)) continue;
                 if (Osc.TryDecode(d.Data, d.Length, out var address, out var args))
                 {
                     _lastMessage = now;
@@ -381,7 +396,7 @@ namespace LiveVR.Net
             }
         }
 
-        void SayHello() => Send("/livevr/hello", replyPort, width, height);
+        void SayHello() => Send("/livevr/hello", replyPort, width, height, bridge.Mac?.Key ?? "");
 
         void Handle(string address, List<object> a, long receivedMicros)
         {

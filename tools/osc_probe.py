@@ -5,7 +5,9 @@ Registers as the headset, prints every state message Live sends, and measures
 the control round trip with pings (bounded by Live's ~100 ms display tick).
 
     python3 tools/osc_probe.py                     # Live on this Mac
-    python3 tools/osc_probe.py --host 192.168.1.20 --fire 0 0
+    python3 tools/osc_probe.py --fire 0 0
+
+Run it on the Mac that runs Live: there it can pair itself.
 """
 
 from __future__ import annotations
@@ -31,12 +33,14 @@ sys.path.insert(0, str(REPO / "bridge"))
 
 from LiveVR import osc  # noqa: E402
 from LiveVR.state import STATE_NAMES  # noqa: E402
+from livevr_bridge.pairing import PairingStore  # noqa: E402
 from livevr_bridge.stats import summarize  # noqa: E402
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--host", default="127.0.0.1")
+    ap.add_argument("--key", help="a paired device's key, if Live runs on another Mac (default: pair this Mac's test tools)")
     ap.add_argument("--port", type=int, default=9010)
     ap.add_argument("--reply-port", type=int, default=9011)
     ap.add_argument("--fire", nargs=2, type=int, metavar=("COL", "ROW"), help="launch this clip after connecting")
@@ -50,7 +54,8 @@ def main() -> None:
     sock.bind(("0.0.0.0", args.reply_port))
     sock.settimeout(0.05)
     dest = (args.host, args.port)
-    sock.sendto(osc.encode("/livevr/hello", args.reply_port, args.size, args.size), dest)
+    key = args.key or PairingStore().key_for("Test tools on this Mac").hex()
+    sock.sendto(osc.encode("/livevr/hello", args.reply_port, args.size, args.size, key), dest)
     if args.fire:
         sock.sendto(osc.encode("/livevr/clip/fire", *args.fire), dest)
 
@@ -96,7 +101,8 @@ def main() -> None:
         else:
             print(address, a)
     if not got_any:
-        raise SystemExit("Nothing came back. Is LiveVR selected as a Control Surface in Live, and is UDP 9010 free?")
+        raise SystemExit("Nothing came back. Is LiveVR selected as a Control Surface in Live, and is UDP 9010 free?\n"
+                         "Has Live been restarted since you copied the new LiveVR script?")
     s = summarize(rtts)
     print(f"\nControl round trip over {s['n']} pings: median {s['median']:.0f} ms, p95 {s['p95']:.0f} ms "
           f"(expect up to ~100 ms: Live's display tick)")

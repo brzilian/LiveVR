@@ -11,6 +11,15 @@ namespace UnityEngine
     public static class Application { public static bool isEditor => true; }
     public static class Debug { public static void Log(object o) { } public static void LogWarning(object o) { } }
 
+    /// <summary>Remembers only until the check ends.</summary>
+    public static class PlayerPrefs
+    {
+        static readonly System.Collections.Generic.Dictionary<string, string> Kept = new System.Collections.Generic.Dictionary<string, string>();
+        public static string GetString(string key, string none) => Kept.TryGetValue(key, out var v) ? v : none;
+        public static void SetString(string key, string value) => Kept[key] = value;
+        public static void Save() { }
+    }
+
     public struct Color
     {
         public float r, g, b, a;
