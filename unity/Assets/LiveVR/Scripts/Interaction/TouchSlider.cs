@@ -48,8 +48,10 @@ namespace LiveVR.Interaction
         public float Value { get; private set; }
         public bool IsHeld => _finger >= 0 || _pointer;
         public bool IsHovered { get; private set; }
-        /// <summary>The finger has moved since it took hold, even if the value was at its end already.</summary>
-        public bool Dragged { get; private set; }
+        /// <summary>The touch that just ended was a tap, not a drag. Only on a <see cref="Tappable"/> one.</summary>
+        public bool Tapped { get; private set; }
+        /// <summary>Taps are told from drags and don't move the value.</summary>
+        protected virtual bool Tappable => false;
 
         protected const float Thickness = 0.012f, Lift = 0.004f;
         const float CapLength = 0.009f, GrooveWidth = 0.010f, End = 0.005f;
@@ -58,7 +60,7 @@ namespace LiveVR.Interaction
 
         readonly Dictionary<int, SliderDrag> _drags = new Dictionary<int, SliderDrag>();
         int _finger = -1;
-        bool _pointer;
+        bool _pointer, _pointerMoved;
         float _pointerAt;
         float _raw, _followLiveAt;
         Transform _cap, _fillTransform;
@@ -163,6 +165,7 @@ namespace LiveVR.Interaction
                 if (!_drags.TryGetValue(tip.Id, out var drag)) _drags[tip.Id] = drag = new SliderDrag();
                 drag.PressDepth = pressDepth;
                 drag.SlowGain = slowGain;
+                drag.Tappable = Tappable;
                 var local = transform.InverseTransformPoint(tip.Position);
                 bool inside = Mathf.Abs(local.x) <= size.x / 2f + margin && Mathf.Abs(local.z) <= size.y / 2f + margin;
                 float delta = drag.Step(now, local.y - tipRadius, inside, Along(local));
@@ -180,7 +183,11 @@ namespace LiveVR.Interaction
                 if (_finger == tip.Id)
                 {
                     if (delta != 0f) Move(delta);
-                    if (drag.State != SliderDrag.Phase.Held) Finish();
+                    if (drag.State != SliderDrag.Phase.Held)
+                    {
+                        Tapped = drag.Tapped;
+                        Finish();
+                    }
                 }
                 hover |= drag.State == SliderDrag.Phase.Armed;
             }
@@ -205,13 +212,13 @@ namespace LiveVR.Interaction
         void Begin()
         {
             _raw = Value;
-            Dragged = false;
+            Tapped = false;
             Grabbed?.Invoke();
         }
 
         void Move(float meters)
         {
-            if (meters != 0f) Dragged = true;
+            if (meters != 0f) _pointerMoved = true;
             _raw = Mathf.Clamp(_raw + meters / DragLength * Range, min, max);
             float v = !float.IsNaN(detent) && Mathf.Abs(_raw - detent) <= detentWidth * Range ? detent : _raw;
             if (v == Value) return;
@@ -234,6 +241,7 @@ namespace LiveVR.Interaction
         {
             if (!interactable || covered || IsHeld) return;
             _pointer = true;
+            _pointerMoved = false;
             _pointerAt = Along(transform.InverseTransformPoint(world));
             Begin();
         }
@@ -248,7 +256,9 @@ namespace LiveVR.Interaction
 
         public void PointerUp()
         {
-            if (_pointer) Finish();
+            if (!_pointer) return;
+            Tapped = Tappable && !_pointerMoved;
+            Finish();
         }
 
         protected virtual void Draw()

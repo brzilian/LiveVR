@@ -16,6 +16,11 @@ namespace LiveVR.Interaction
     ///    touch ends 12 mm above where it began.
     ///  - Dropping the hand down through the panel: the touch ends, and the last moment of
     ///    movement (the drop itself) is taken back.
+    ///
+    /// A dial can be tapped as well as dragged (<see cref="Tappable"/>). In the air a tapping finger
+    /// can slide well over 4 mm along the panel on its way in and out, so distance alone doesn't tell the two
+    /// apart. There, a drag begins once the finger has stayed in for a moment, or has clearly gone
+    /// further along than in.
     /// </summary>
     public sealed class SliderDrag
     {
@@ -31,6 +36,14 @@ namespace LiveVR.Interaction
         public const float Slop = 0.004f;
         /// <summary>Finger speeds, m/s: at or below Slow the value moves by SlowGain of the finger's distance, from Fast up by all of it.</summary>
         public const float SlowSpeed = 0.05f, FastSpeed = 0.30f;
+        /// <summary>On a tappable control: a press this long is a drag as soon as it moves by Slop.</summary>
+        public const float SettleSeconds = 0.20f;
+        /// <summary>Before that, it takes this much movement, and more along the panel than this share of the way in.</summary>
+        public const float StrokeSlop = 0.012f, StrokeShare = 1.2f;
+        /// <summary>A finger that has come up this far from its deepest is on its way out.</summary>
+        public const float RisenBy = 0.003f;
+        /// <summary>The longest press that is a tap, and how far a drag may have moved the value in it before it was clear that it is one.</summary>
+        public const float TapSeconds = 0.45f, TapNudge = 0.004f;
         const float SpeedSmoothing = 0.06f; // seconds
         /// <summary>A bigger step in one frame is a tracking glitch, not a finger.</summary>
         public const float GlitchStep = 0.05f;
@@ -43,10 +56,16 @@ namespace LiveVR.Interaction
         /// <summary>Share of the finger's movement that counts when it moves slowly. 1 = always follow the finger exactly.</summary>
         public float SlowGain = 0.35f;
 
+        /// <summary>Taps mean something here, so tell them from drags and leave the value alone.</summary>
+        public bool Tappable;
+
         public Phase State { get; private set; }
+        /// <summary>The touch that just ended was a tap. Only on a tappable control.</summary>
+        public bool Tapped { get; private set; }
 
         float _anchor, _total, _lastSeen, _speed;
-        bool _moving, _frozen;
+        float _pressedAt, _pressHeight, _lowest;
+        bool _moving, _frozen, _stroke;
         readonly Queue<KeyValuePair<float, float>> _recent = new Queue<KeyValuePair<float, float>>(); // time, total
 
         /// <summary>
@@ -71,12 +90,23 @@ namespace LiveVR.Interaction
                         State = Phase.Held;
                         _anchor = along;
                         _total = _speed = 0f;
-                        _moving = _frozen = false;
+                        _moving = _frozen = _stroke = Tapped = false;
+                        _pressedAt = now;
+                        _pressHeight = _lowest = height;
                         _recent.Clear();
                     }
                     return 0f;
             }
 
+            _lowest = Math.Min(_lowest, height);
+            // Quick taps barely leave the surface in between, so a tap is over as soon as the finger is out.
+            if (Tappable && height > Math.Max(0f, FreezeBy - PressDepth) && now - _pressedAt <= TapSeconds
+                && !_stroke && Math.Abs(_total) < TapNudge)
+            {
+                State = Phase.Idle;
+                Tapped = true;
+                return -_total;
+            }
             if (height > LiftBy - PressDepth)
             {
                 State = Phase.Idle;
@@ -103,10 +133,12 @@ namespace LiveVR.Interaction
             }
             else if (!_moving)
             {
-                if (Math.Abs(delta) < Slop) return 0f;
+                if (!Begins(now, height, Math.Abs(delta))) return 0f;
                 _moving = true;
                 _anchor = along;
-                delta = 0f;
+                // A stroke gets back what was held back to be sure of it, so it feels like one on a fader.
+                delta = _stroke ? delta - Math.Sign(delta) * Slop : 0f;
+                if (_stroke) _speed = delta / Math.Max(dt, now - _pressedAt);
             }
             _anchor = along;
             delta *= Gain(delta, dt);
@@ -117,11 +149,18 @@ namespace LiveVR.Interaction
             return delta;
         }
 
+        bool Begins(float now, float height, float along)
+        {
+            if (!Tappable) return along >= Slop;
+            if (along >= StrokeSlop && along >= StrokeShare * (_pressHeight - _lowest)) return _stroke = true;
+            return along >= Slop && now - _pressedAt >= SettleSeconds && height - _lowest <= RisenBy;
+        }
+
         float Gain(float delta, float dt)
         {
             if (dt <= 0f) return SlowGain;
             // Smoothed with its sign, so tracking jitter back and forth reads as standing still.
-            _speed += (delta / dt - _speed) * (1f - (float)Math.Exp(-dt / SpeedSmoothing));
+            if (!_stroke || _total != 0f) _speed += (delta / dt - _speed) * (1f - (float)Math.Exp(-dt / SpeedSmoothing));
             float t = Math.Min(1f, Math.Max(0f, (Math.Abs(_speed) - SlowSpeed) / (FastSpeed - SlowSpeed)));
             return SlowGain + (1f - SlowGain) * t;
         }

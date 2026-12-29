@@ -33,7 +33,8 @@ on the same smoked glass. Spec: WSP-5. In Produce the
 
 **Different from the spec.** The spec has you pinch and twist a dial, pull away for fine
 steps, and double-pinch to reset. Pressing with one finger was easier than pinching in the
-mixer's headset test, so dials use that instead. There is no reset gesture yet.
+mixer's headset test, so dials use that instead. There is no reset gesture here; in Produce,
+two quick taps do that on the [device panel](device.md). A tap on a dial doesn't move the value.
 
 ## Try it
 
