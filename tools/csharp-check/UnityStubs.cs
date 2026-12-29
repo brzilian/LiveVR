@@ -5,7 +5,7 @@ using System;
 namespace UnityEngine {
   public class Object { public string name; public static T[] FindObjectsByType<T>() where T:Object => null; public static void Destroy(Object o){}
     public static bool operator==(Object a, Object b)=>true; public static bool operator!=(Object a, Object b)=>false; public override bool Equals(object o)=>false; public override int GetHashCode()=>0; }
-  public class Component : Object { public GameObject gameObject; public Transform transform; public T GetComponent<T>() => default; public T GetComponentInParent<T>() => default; public T[] GetComponentsInChildren<T>() => null; }
+  public class Component : Object { public GameObject gameObject; public Transform transform; public T GetComponent<T>() => default; public T GetComponentInParent<T>() => default; public T[] GetComponentsInChildren<T>() => null; public T[] GetComponentsInChildren<T>(bool includeInactive) => null; }
   public class Behaviour : Component { public bool enabled; public bool isActiveAndEnabled; }
   public class MonoBehaviour : Behaviour { }
   public class GameObject : Object { public GameObject(string n){} public Transform transform; public T AddComponent<T>() where T:Component => default; public T GetComponent<T>() => default; public bool activeInHierarchy, activeSelf; public void SetActive(bool on){} public static GameObject CreatePrimitive(PrimitiveType t)=>null; }
@@ -83,7 +83,7 @@ namespace Oculus.Interaction.Input {
 }
 
 namespace TMPro {
-  public enum TextAlignmentOptions { TopLeft, BottomLeft, Left, Center, Right }
+  public enum TextAlignmentOptions { Top, TopLeft, BottomLeft, Left, Center, Right }
   public enum TextWrappingModes { NoWrap, Normal }
   public enum TextOverflowModes { Overflow, Ellipsis }
   public class TextMeshPro : UnityEngine.MonoBehaviour { public string text; public float fontSize; public UnityEngine.Color color; public TextAlignmentOptions alignment; public UnityEngine.RectTransform rectTransform;

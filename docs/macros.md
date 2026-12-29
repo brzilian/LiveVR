@@ -1,8 +1,8 @@
 # Device macros panel (Phase 1)
 
 The third default panel: the macros of the rack selected in Live, eight dials in a row
-on the same smoked glass. Spec: WSP-5. The full device panel (parameter banks, device
-chain, on/off switch) is Phase 2.
+on the same smoked glass. Spec: WSP-5. In Produce the
+[device panel](device.md) takes its place, with every control of the device; the macros are its first set.
 
 ```
  Macros  Perform                                            Live  120.0 BPM

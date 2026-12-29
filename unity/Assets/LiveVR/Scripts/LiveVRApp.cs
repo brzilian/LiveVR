@@ -14,7 +14,7 @@ namespace LiveVR
     ///
     /// The first time it opens only the connection panel, to pair with the Mac. After that it
     /// connects to the bridge and the LiveVR Remote Script by itself, and opens the workspace's
-    /// panels: the clip launcher, the mixer, the device macros, the pads, the transport bar, in Produce the step sequencer, and the
+    /// panels: the clip launcher, the mixer, the device macros (in Produce the whole device), the pads, the transport bar, in Produce the step sequencer, and the
     /// dock that hides them. The palm menu switches between the two workspaces and opens the settings.
     /// Use it instead of SpikeRig (turn the SpikeRig GameObject off, or use another scene):
     /// both open the same network ports.
@@ -32,6 +32,7 @@ namespace LiveVR
         [Header("Panels")]
         public bool showClipLauncher = true;
         public bool showMixer = true;
+        [Tooltip("The macros of the selected rack. In Produce the device panel takes their place: every control of the selected device.")]
         public bool showMacros = true;
         [Tooltip("Drum and note pads.")]
         public bool showPads = true;
@@ -73,7 +74,8 @@ namespace LiveVR
         IsdkHandFingertips _hands;
         ClipLauncherPanel _clips;
         MixerPanel _mixer;
-        MacrosPanel _macros;
+        MacrosPanel _macros;    // in Perform
+        DevicePanel _device;    // in its place in Produce
         PadsPanel _pads;
         SequencerPanel _sequencer;
         TransportPanel _transport;
@@ -231,9 +233,10 @@ namespace LiveVR
             }
             if (showMacros)
             {
-                _macros = OpenPanel<MacrosPanel>("Device macros");
-                if (_mixer != null && compactMixer) _macros.aboveOf = _mixer; // it fits above the compact mixer
-                else _macros.rightOf = _clips != null ? (GlassPanel)_clips : _mixer;
+                if (workspace == WorkspaceKind.Produce) _device = OpenPanel<DevicePanel>("Device");
+                else _macros = OpenPanel<MacrosPanel>("Device macros");
+                if (_mixer != null && compactMixer) Controls.aboveOf = _mixer; // it fits above the compact mixer
+                else Controls.rightOf = _clips != null ? (GlassPanel)_clips : _mixer;
             }
 
             if (showPads)
@@ -246,7 +249,7 @@ namespace LiveVR
             GlassPanel panel = _sequencer;
             if (panel == null) panel = _clips;
             if (panel == null) panel = _mixer;
-            if (panel == null) panel = _macros;
+            if (panel == null) panel = Controls;
             if (panel == null) panel = _pads;
             if (panel == null) panel = _transport;
             if (showDock && panel != null)
@@ -258,6 +261,7 @@ namespace LiveVR
                 if (_clips != null) _dock.Add(_clips, "ClipLauncher", "Session", ShapeMesh.SessionIcon(DockPanel.IconSize));
                 if (_sequencer != null) _dock.Add(_sequencer, "Sequencer", "Steps", ShapeMesh.StepsIcon(DockPanel.IconSize));
                 if (_macros != null) _dock.Add(_macros, "Macros", "Macros", ShapeMesh.MacrosIcon(DockPanel.IconSize));
+                if (_device != null) _dock.Add(_device, "Device", "Device", ShapeMesh.MacrosIcon(DockPanel.IconSize));
                 if (_pads != null) _dock.Add(_pads, "Pads", "Pads", ShapeMesh.PadsIcon(DockPanel.IconSize), hiddenAtFirst: _sequencer != null);
                 if (_transport != null) _dock.Add(_transport, "Transport", "Transport", ShapeMesh.TransportIcon(DockPanel.IconSize));
             }
@@ -298,12 +302,15 @@ namespace LiveVR
             PlayerPrefs.Save();
         }
 
+        /// <summary>The macros panel, or the device panel that stands in its place.</summary>
+        GlassPanel Controls => _device != null ? (GlassPanel)_device : _macros;
+
         PadsPanel OpenPads()
         {
             var pads = OpenPanel<PadsPanel>("Pads");
             pads.bridge = _bridge;
             // Without the compact mixer the macros are already on that side.
-            pads.rightOf = _macros != null && _macros.rightOf != null ? _macros : _clips != null ? (GlassPanel)_clips : _mixer;
+            pads.rightOf = Controls != null && Controls.rightOf != null ? Controls : _clips != null ? (GlassPanel)_clips : _mixer;
             _padsBuiltFor = AppSettings.PadSize;
             return pads;
         }
@@ -314,7 +321,7 @@ namespace LiveVR
             if (_sequencer != null) yield return _sequencer;
             if (_clips != null) yield return _clips;
             if (_mixer != null) yield return _mixer;
-            if (_macros != null) yield return _macros;
+            if (Controls != null) yield return Controls;
             if (_pads != null) yield return _pads;
             if (_transport != null) yield return _transport;
             if (_dock != null) yield return _dock;
@@ -341,6 +348,7 @@ namespace LiveVR
             _clips = null;
             _mixer = null;
             _macros = null;
+            _device = null;
             _pads = null;
             _transport = null;
             _dock = null;
@@ -507,6 +515,11 @@ namespace LiveVR
             {
                 _macros.pressDepth = pressDepthMm / 1000f;
                 _macros.slowGain = faderSlowGain;
+            }
+            if (_device != null)
+            {
+                _device.pressDepth = pressDepthMm / 1000f;
+                _device.slowGain = faderSlowGain;
             }
             if (_pads != null)
             {

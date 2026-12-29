@@ -18,10 +18,13 @@ namespace LiveVR.Interaction
         const float KnobShare = 0.66f;                    // of the dial's width
         const float ArrowSize = 0.0045f, ArrowOut = 0.0040f;
 
+        /// <summary>Something else holds it: a padlock in place of the arrows.</summary>
+        [HideInInspector] public bool locked;
+
         static readonly Color Track = new Color(0.05f, 0.05f, 0.06f);
 
         Renderer _base, _knob;
-        MeshRenderer _ring, _rim, _pointer, _up, _down;
+        MeshRenderer _ring, _rim, _pointer, _up, _down, _lock;
         Mesh _ringMesh;
         Transform _pivot;
         float _drawn = -1f;
@@ -61,6 +64,7 @@ namespace LiveVR.Interaction
             _pointer.transform.localPosition += new Vector3(0, 0, knob / 2f - 0.001f - length / 2f);
             _up = Arrow("Drag up", 1f);
             _down = Arrow("Drag down", -1f);
+            _lock = Look.Shape(transform, "Lock", ShapeMesh.LockIcon(0.013f), Look.TextDim, 0.0006f);
         }
 
         MeshRenderer Turned(string name, Mesh mesh, float above, Quaternion turn)
@@ -103,6 +107,9 @@ namespace LiveVR.Interaction
             Look.SetColor(_ring, Color.Lerp(color, Color.white, IsHeld ? 0.2f : 0f) * dim);
             Look.SetColor(_rim, Look.Cyan * dim);
             Look.SetColor(_pointer, (IsHeld ? new Color(0.06f, 0.06f, 0.07f) : Look.Text) * dim);
+            _up.enabled = _down.enabled = !locked;
+            _lock.enabled = locked;
+            Look.SetColor(_lock, Look.Text * dim);
             Look.SetColor(_up, mark);
             Look.SetColor(_down, mark);
         }
