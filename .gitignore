@@ -33,3 +33,5 @@ tools/edit-check/bin/
 tools/edit-check/obj/
 tools/device-check/bin/
 tools/device-check/obj/
+tools/layout-check/bin/
+tools/layout-check/obj/

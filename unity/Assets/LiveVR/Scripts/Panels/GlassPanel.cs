@@ -81,6 +81,9 @@ namespace LiveVR.Panels
         [System.NonSerialized] public Pose? OpenAt;
         /// <summary>It opens over the others: they give way to it, never the other way round.</summary>
         public virtual bool OnTop => false;
+        /// <summary>Its other state, if it has one, that a saved layout keeps: pinned, or with more controls open.</summary>
+        public virtual bool Opened => false;
+        public virtual void SetOpened(bool open) { }
         /// <summary>Off: hidden in the dock.</summary>
         public bool Shown { get; private set; } = true;
 
@@ -100,7 +103,7 @@ namespace LiveVR.Panels
         float _size = 1f, _sizeTo = 1f; // of a panel that comes or goes with its workspace
 
         /// <summary>Not being carried, shown or hidden: a panel on the move would drag its own faders.</summary>
-        protected bool Still => !_moving && !_startHidden && _size == 1f && Placement != null && !Placement.IsGrabbed;
+        protected bool Still => !_moving && !_startHidden && _size == 1f && Placement != null && !Placement.IsGrabbed && !Placement.Gliding;
 
         protected virtual void OnEnable() => All.Add(this);
 
@@ -155,6 +158,7 @@ namespace LiveVR.Panels
             }
             Shown = show;
             _icon = icon;
+            Placement.Arrive();
             if (!_moving)
             {
                 if (show)
@@ -299,7 +303,8 @@ namespace LiveVR.Panels
             if (Placement != null && leftOf != null) Placement.leftOf = leftOf.Placement;
             if (Placement != null && rightOf != null) Placement.rightOf = rightOf.Placement;
             if (Placement != null) Attach();
-            foreach (var t in Targets) t.asleep = _moving || _startHidden || _size != 1f; // small, it could end up right under the finger
+            bool underWay = _moving || _startHidden || _size != 1f || (Placement != null && Placement.Gliding);
+            foreach (var t in Targets) t.asleep = underWay; // small, it could end up right under the finger
             foreach (var t in Targets) t.tap.pressDepth = pressDepth; // tunable while playing
 
             bool grabbed = Placement != null && Placement.IsGrabbed;

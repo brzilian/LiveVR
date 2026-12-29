@@ -104,7 +104,17 @@ namespace LiveVR.Panels
 
         void Toggle(Item item)
         {
-            bool show = !item.Panel.Shown;
+            Show(item, !item.Panel.Shown);
+        }
+
+        /// <summary>Hides this panel, or brings it back, as a press on its icon does.</summary>
+        public void Show(GlassPanel panel, bool show)
+        {
+            foreach (var item in _items) if (item.Panel == panel && panel.Shown != show) Show(item, show);
+        }
+
+        void Show(Item item, bool show)
+        {
             item.Panel.SetShown(show, item.Button.transform);
             PlayerPrefs.SetString(Key(item.Id), show ? "0" : "1");
             PlayerPrefs.Save();
