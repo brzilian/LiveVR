@@ -9,7 +9,7 @@ using UnityEngine;
 namespace LiveVR
 {
     /// <summary>
-    /// The LiveVR app in one component (Phase 1). Add it to an empty GameObject in a
+    /// The LiveVR app in one component. Add it to an empty GameObject in a
     /// scene with the Meta camera rig, passthrough and hand tracking, and press Play.
     ///
     /// The first time it opens only the connection panel, to pair with the Mac. After that it

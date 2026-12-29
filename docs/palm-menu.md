@@ -1,4 +1,4 @@
-# Palm menu and settings (Phase 1)
+# Palm menu and settings
 
 Turn your left palm to your face and a small menu appears high and to the right of your hand. Press its
 buttons with your right hand: switch between Perform and Produce, recenter, open the settings, or open
@@ -54,39 +54,11 @@ The panel stays where it opened when you lower your hand, and has the usual
 [move handle](move-panels.md). Where it lies over another panel, that part is hidden and can't be
 pressed. Close it with its cross, or from the menu.
 
-If you had set velocities before this version, those pads keep them, also if you left them at 100.
-
-The times, distances and angles are first guesses. They are at the top of
+The times, distances and angles are at the top of
 `Interaction/PalmOpen.cs`, checked by `tools/palm-check`; the size of the menu is in
 `Panels/PalmMenu.cs`. **Show Palm Menu** on **LiveVR App** turns it off.
 
-## Try it
-
-### 1. Get the files (Mac, zsh)
-
-After the pull request is merged, on GitHub open the repo and choose
-**Code > Download ZIP**. Then in Terminal:
-
-```zsh
-cd ~/Downloads
-rm -rf LiveVR-main && unzip -q LiveVR-main.zip
-UNITY_PROJECT="/Volumes/1Tb/Unity Projects/livevrtest"
-cp -R LiveVR-main/unity/Assets/LiveVR/ "$UNITY_PROJECT/Assets/LiveVR/"
-```
-
-If your bridge or Live's Remote Script is from before pairing, copy those too, as in
-[Connection](connection.md#1-get-the-files-mac-zsh).
-
-### 2. Unity
-
-1. Switch to Unity and wait for it to compile. The Console should have no red errors.
-2. Open the `LiveVR Perform` scene. There is nothing to add: **LiveVR App** now has
-   **Show Palm Menu** ticked.
-3. Optional, without the headset: press Play, click the Game view, and press **M** to open the menu.
-   Click its buttons with the mouse.
-4. **File > Build Profiles > Build And Run**.
-
-### 3. In the headset
+## Check it in the headset
 
 1. Hold your left hand away from the panels and turn the palm to your face, fingers open. The menu
    opens above and to the right of it, and the line under the dock is gone.
@@ -99,6 +71,3 @@ If your bridge or Live's Remote Script is from before pairing, copy those too, a
    glass and the room. Listen to **Soft** and **Loud**.
 7. Choose **Left hand**: the menu now opens on your right palm, above and to the left of it.
 8. Close the settings, quit the app and open it again: your choices are still there.
-
-Most useful to hear back: does the menu open **when you want it to**, does it ever open **while you
-play**, and is it **easy to hit**?

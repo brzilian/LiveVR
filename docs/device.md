@@ -46,43 +46,11 @@ taps replace the double pinch.
 turn of a dial. Plug-ins show their choices as dials, not lists. The names come from files that Ableton
 doesn't document; if a later Live moves them, devices get numbered sets and `livevr.log` says so.
 
-## Try it
+## Check it in the headset
 
-You need the new app **and** the new Remote Script. The bridge is unchanged.
-
-### 1. Get the files (Mac, zsh)
-
-On GitHub, open the repo and choose **Code > Download ZIP**. Then in Terminal:
-
-```zsh
-cd ~/Downloads
-rm -rf LiveVR-main && unzip -q LiveVR-main.zip
-UNITY_PROJECT="/Volumes/1Tb/Unity Projects/livevrtest"
-cp -R LiveVR-main/unity/Assets/LiveVR/ "$UNITY_PROJECT/Assets/LiveVR/"
-cp -R LiveVR-main/remote_script/LiveVR/ ~/Music/Ableton/User\ Library/Remote\ Scripts/LiveVR/
-```
-
-`rm -rf` removes the old `LiveVR-main` folder. If your bridge runs from there, set it up again as in
-[the setup guide](setup.md#2-mac-the-bridge).
-
-### 2. Live
-
-1. Quit and reopen Live, so it loads the new script.
-2. Use a set with a rack, an Auto Filter or another Live effect, and a plug-in.
-3. Select the Auto Filter. With the app closed on the headset, check it from the Mac:
-
-   ```zsh
-   cd ~/Downloads/LiveVR-main && python3 tools/osc_probe.py --device --seconds 5 | grep device
-   ```
-
-   The `/livevr/device/sets` line shows whether the sets have names or numbers.
-
-### 3. Unity
-
-1. Switch to Unity and wait for it to compile. The Console should have no red errors.
-2. **File > Build Profiles > Build And Run**.
-
-### 4. In the headset
+Use a set with a rack, an Auto Filter or another Live effect, and a plug-in. With the app closed,
+`python3 tools/osc_probe.py --device --seconds 5 | grep device` shows what Live sends: the
+`/livevr/device/sets` line says whether the sets have names or numbers.
 
 1. Open the palm menu and press **Produce**. The device panel is above the mixer.
 2. Select devices in Live and on the panel: each follows the other. Names and values match.
@@ -95,6 +63,5 @@ cp -R LiveVR-main/remote_script/LiveVR/ ~/Music/Ableton/User\ Library/Remote\ Sc
 8. Turn the device off and on.
 9. Select the plug-in.
 
-Most useful to hear back: do two quick taps reset a dial every time, do they ever happen when you didn't mean
-them, and does a slow drag still take hold soon enough? If something doesn't work, the script's log is
+If something doesn't work, the script's log is
 `~/Music/Ableton/User Library/Remote Scripts/LiveVR/logs/livevr.log`.

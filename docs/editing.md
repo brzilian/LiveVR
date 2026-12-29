@@ -1,4 +1,4 @@
-# Editing actions (Phase 2, Produce)
+# Editing actions
 
 Duplicate, quantize and delete clips and scenes from the [clip launcher](clip-launcher.md). They are
 in a column at its left edge, only in the Produce workspace.
@@ -42,36 +42,9 @@ column, and the script refuses these changes too.
 **Limits.** Tracks can't be deleted or duplicated. Group slots and the notes of audio clips are left
 alone. You can't choose where a copy goes.
 
-**The clip launcher is 68 mm wider in Produce, so the first time you open it after this update, it
-starts from its standard place again.** The other panels and Perform stay as they are.
+## Check it in the headset
 
-## Try it
-
-You need the new app **and** the new Remote Script. The bridge is unchanged.
-
-### 1. Get the files (Mac, zsh)
-
-On GitHub, open the repo and choose **Code > Download ZIP**. Then in Terminal:
-
-```zsh
-cd ~/Downloads
-rm -rf LiveVR-main && unzip -q LiveVR-main.zip
-UNITY_PROJECT="/Volumes/1Tb/Unity Projects/livevrtest"
-cp -R LiveVR-main/unity/Assets/LiveVR/ "$UNITY_PROJECT/Assets/LiveVR/"
-cp -R LiveVR-main/remote_script/LiveVR/ ~/Music/Ableton/User\ Library/Remote\ Scripts/LiveVR/
-```
-
-`rm -rf` removes the old `LiveVR-main` folder. If your bridge runs from there, set it up again as in
-[the setup guide](setup.md#2-mac-the-bridge).
-
-### 2. Live and Unity
-
-1. Quit and reopen Live, so it loads the new script. **Use a copy of a set**: these buttons change
-   and delete clips.
-2. Switch to Unity and wait for it to compile. The Console should have no red errors.
-3. **File > Build Profiles > Build And Run**.
-
-### 3. In the headset
+**Use a copy of a set**: these buttons change and delete clips.
 
 1. Open the palm menu and press **Produce**. The column is left of the clips.
 2. Press **Duplicate**, then a clip. The copy flashes in the next free slot below. Press **Undo**
@@ -82,6 +55,5 @@ cp -R LiveVR-main/remote_script/LiveVR/ ~/Music/Ableton/User\ Library/Remote\ Sc
 6. Press **Delete**, then **Delete** again: clips launch as before.
 7. In the sequencer, pick a drum with notes off the grid and press **Quantize**.
 
-Most useful to hear back: does one Undo take back one whole action, and did anything happen that you
-didn't mean? If something doesn't work, the script's log is
+If something doesn't work, the script's log is
 `~/Music/Ableton/User Library/Remote Scripts/LiveVR/logs/livevr.log`.

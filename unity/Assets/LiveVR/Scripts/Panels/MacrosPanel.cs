@@ -7,8 +7,8 @@ using UnityEngine;
 namespace LiveVR.Panels
 {
     /// <summary>
-    /// The macros of the rack selected in Live, eight dials in a row (spec WSP-5; the full
-    /// device panel, with parameter banks and the device chain, is Phase 2).
+    /// The macros of the rack selected in Live, eight dials in a row (spec WSP-5). In Produce
+    /// the DevicePanel, with every control of the device, takes its place.
     ///
     ///   Macros · Perform                                       Live 120.0 BPM
     ///   Bass  Wobble Rack

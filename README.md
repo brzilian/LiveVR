@@ -1,73 +1,98 @@
 # LiveVR
 
-A Meta Quest 3 mixed reality controller for Ableton Live 12 on a Mac: hand-tracked
-pads, clip tiles and dials floating in your room, over home Wi-Fi.
+**0.9 beta.** A Meta Quest 3 mixed reality controller for Ableton Live 12 on a Mac. Clips, faders,
+dials, drum pads and a step sequencer float in your room on smoked glass panels, and you play them
+with your bare hands over home Wi-Fi.
 
-Phase 0 (the latency spike) and the Phase 1 tap spike are done. Phase 1 is now
-building the MVP panels: the [clip launcher](docs/clip-launcher.md), the [mixer](docs/mixer.md),
-the [device macros](docs/macros.md), a [device panel](docs/device.md) with every control of the selected device, the [drum and note pads](docs/pads.md), the [transport bar](docs/transport.md), a [step sequencer](docs/sequencer.md) and [editing actions](docs/editing.md) for clips and scenes so far, with a [dock](docs/dock.md) to hide and show them and a [palm menu](docs/palm-menu.md) for workspaces, settings and [saved layouts](docs/layouts.md), and a [connection screen](docs/connection.md) that finds and pairs with your Mac.
+What changed in each version is in the [changelog](CHANGELOG.md).
+
+## What you can do with it
+
+There are two workspaces, each with its own arrangement of panels. **Perform** is for playing live
+and locks everything that edits clips. **Produce** is for building tracks.
+
+| Panel | What it does | Where |
+| --- | --- | --- |
+| [Clip launcher](docs/clip-launcher.md) | Launch, stop and record clips and scenes, 8 tracks by 8 scenes at a time | Both |
+| [Editing actions](docs/editing.md) | Duplicate, quantize and delete clips and scenes | Produce |
+| [Mixer](docs/mixer.md) | Volume, pan, mute, solo, arm, meters and sends. Small until your hand is over it | Both |
+| [Macros](docs/macros.md) | The macros of the selected rack | Perform |
+| [Device panel](docs/device.md) | Every control of the selected device | Produce |
+| [Pads](docs/pads.md) | 16 drum pads, or 32 note pads in any of Live's scales | Both |
+| [Step sequencer](docs/sequencer.md) | The notes of one MIDI clip: add, remove, velocity, length, chance | Produce |
+| [Transport bar](docs/transport.md) | Play, stop, tempo, recording, metronome, tap tempo, undo | Both |
+| [Dock](docs/dock.md) | Hides panels and brings them back | Both |
+| [Palm menu and settings](docs/palm-menu.md) | Switch workspace, recenter, settings | Both |
+| [Saved layouts](docs/layouts.md) | Three panel arrangements per workspace | Both |
+| [Connection](docs/connection.md) | Finds your Mac, pairs once with a code, says what is wrong when it drops | Both |
+
+Every panel can be [moved, tilted and turned](docs/move-panels.md), and stays where you put it.
+
+## Install
+
+You need a Mac with Ableton Live 12, a Quest 3 in developer mode, both on the same Wi-Fi, and
+Unity 6.7 or newer.
+
+- **First time:** follow the [setup guide](docs/setup.md).
+- **You have it already:** follow [Update to a new version](docs/update.md).
+
+There is no ready-made app to install on the Quest yet: you build it from Unity.
 
 ## How it fits together
 
 ```
  Quest 3 (Unity)                         Mac
  ┌──────────────────────┐   UDP 9000    ┌──────────────────┐  IAC Driver  ┌──────────────┐
- │ hand-tracked pads ───┼──────────────▶│ bridge (Python)  │─────────────▶│              │
+ │ pads ────────────────┼──────────────▶│ bridge (Python)  │─────────────▶│              │
  │                      │◀── acks ──────│ notes -> MIDI    │   MIDI bus   │  Ableton     │
- │ latency readout      │               └──────────────────┘              │  Live 12     │
- │                      │   OSC 9010                                      │              │
- │ clip tiles ──────────┼────────────────────────────────────────────────▶│ LiveVR       │
- │                      │◀───────────── clip states, tempo (OSC 9011) ────│ Remote Script│
+ │ finding, pairing ◀───┼── UDP 9002 ──▶│ pairing          │              │  Live 12     │
+ │                      │               └──────────────────┘              │              │
+ │ all other panels ────┼──────────────── OSC 9010 ──────────────────────▶│ LiveVR       │
+ │                      │◀─────────────── OSC 9011 ───────────────────────│ Remote Script│
  └──────────────────────┘                                                 └──────────────┘
 ```
 
-- **Notes** skip Live's Remote Script, because scripts only run on Live's ~100 ms
-  display tick. The headset sends tiny UDP packets to a bridge on the Mac, which
-  plays them out of an IAC virtual MIDI bus into the armed track.
-- **Control and state** go over OSC to a custom Remote Script inside Live. In this
-  spike it reports tempo, play state, beat and a 4x4 window of clip states, and can
-  launch clips.
-- **Latency is measured on every note.** The headset and bridge keep a shared clock
-  estimate, so the bridge can log the time from the moment the headset detected the
-  press to the moment the MIDI left for Live.
+- **Notes** skip Live's Remote Script, because scripts only run on Live's ~100 ms display tick. The
+  headset sends small UDP packets to a bridge on the Mac, which plays them on an IAC virtual MIDI bus
+  into the armed track.
+- **Everything else** goes over OSC to a custom Remote Script inside Live, and Live's state comes back
+  the same way. Every message is listed at the top of
+  [`surface.py`](remote_script/LiveVR/surface.py).
+- **Only paired headsets are answered**, by the bridge and by the script.
 
-## What is here
+How the Unity side works, with diagrams, is in the [Unity guide](docs/unity-guide.md); the
+[script reference](docs/unity-scripts.md) has an entry for each script.
+
+## What is where
 
 | Folder | What it is |
 | --- | --- |
-| [`bridge/`](bridge/) | Mac bridge app: UDP notes to IAC MIDI, discovery, pairing by code, clock pings, stuck-note protection, CSV latency log |
-| [`remote_script/LiveVR/`](remote_script/LiveVR/) | Live 12 Remote Script: OSC in and out, the 8x8 session ring (clips, tracks, scenes, loop progress), launch and stop, ring banking, mixer with sends, return tracks and meters, the selected rack's macros, the selected device's controls and its neighbors, the pads' track with its drums and scale, the step sequencer's clip and changes to its notes, transport, tempo and recording, Perform edit lock |
-| [`unity/Assets/LiveVR/`](unity/Assets/LiveVR/) | Unity scripts. `LiveVRApp` runs the app (clip launcher, mixer, device macros, device, pads and step sequencer panels, the transport bar, the dock, the palm menu with its settings and saved layouts, and the connection screen); `SpikeRig` is the Phase 0 test rig with four drum pads, a 4x4 clip window and a latency readout |
-| [`tools/`](tools/) | `fake_headset.py` (test without the Quest), `osc_probe.py` (test the Remote Script), `analyze_latency.py` (gate verdict from a log), a compile check for the Unity scripts, `tap-sim` (tap detection simulator), `slider-check` (fader gesture checks), `hover-check` (when the compact mixer opens and closes, and which send its faders set), `pads-check` (which note each pad plays), `steps-check` (what each sequencer step shows and changes), `carry-check` (how a panel follows one or two hands), `transport-check` (hold to stop, tempo buttons, tap tempo), `palm-check` (when the palm menu opens and closes), `layout-check` (what saved layouts keep, and what their buttons do), `connection-check` (the headset's network code against the real bridge: finding, pairing, dropping) |
-| [`docs/`](docs/) | [Setup and test steps](docs/setup.md), [latency measurement plan](docs/phase0-latency-plan.md), [Phase 1 tap spike and retest steps](docs/phase1-tap-spike.md), [clip launcher panel](docs/clip-launcher.md), [mixer panel](docs/mixer.md), [device macros panel](docs/macros.md), [device panel](docs/device.md), [drum and note pads](docs/pads.md), [step sequencer](docs/sequencer.md), [editing actions](docs/editing.md), [transport bar](docs/transport.md), [dock and compact mixer](docs/dock.md), [moving, tilting and turning panels](docs/move-panels.md), [palm menu and settings](docs/palm-menu.md), [saved layouts](docs/layouts.md), [connection](docs/connection.md) |
+| [`unity/Assets/LiveVR/`](unity/Assets/LiveVR/) | The app's scripts, to copy into a Unity project. The **LiveVRApp** component builds the whole app when it starts, so there are no prefabs to place |
+| [`remote_script/LiveVR/`](remote_script/LiveVR/) | The Remote Script for Live 12 |
+| [`bridge/`](bridge/) | The Mac bridge: notes to MIDI, finding and pairing |
+| [`docs/`](docs/) | Setup, updating, and a page for each panel with what every part does and how to check it |
+| [`docs/archive/`](docs/archive/) | The latency tests from before the app, with their results |
+| [`tools/`](tools/) | Checks that run without a headset, and [latency tools](docs/latency-rig.md) |
 
-## Quick start
+Unity makes a `.meta` file next to each script in *your* project, and your scenes depend on those.
+They aren't in this repo, so when you update, copy the new files over the old ones and don't delete
+the `LiveVR` folder first.
 
-Full steps, including where each setting lives, are in
-[docs/setup.md](docs/setup.md). The short version:
+## Known limits
 
-1. **Bridge:** `cd bridge && python3 -m venv .venv && . .venv/bin/activate && pip install -r requirements.txt && python -m livevr_bridge`
-2. **Live:** copy `remote_script/LiveVR` to `~/Music/Ableton/User Library/Remote Scripts/`, pick *LiveVR* as a control surface, turn on *Track* input for *IAC Driver Bus 1*, and arm a Drum Rack track.
-3. **Check without the headset:** `python3 tools/fake_headset.py` should play the drum 100 times and print the latency.
-4. **Unity:** add the scripts to a Unity 6.7 project with the Meta XR SDK, put a `LiveVRApp` on an empty GameObject, build to the Quest, and [pair it with your Mac](docs/connection.md).
-5. **Measure:** follow [the latency plan](docs/phase0-latency-plan.md) and fill in its results table.
+- Your finger reaches a pad about 105 to 110 ms before you hear it. Nearly all of that is the Quest's
+  hand tracking; the path from the headset to Live takes about 5 ms. See the
+  [test results](docs/archive/).
+- One note per hand at a time, played with the index fingers, at a set velocity.
+- Wi-Fi only, one headset at a time, and a Mac with Live 12.
 
 ## Tests
 
-```
+```zsh
 pip install pytest
-python -m pytest bridge/tests remote_script/tests     # protocol, bridge loop, Remote Script with a fake Live
-dotnet build tools/csharp-check/check.csproj         # Unity scripts compile check (no Unity needed)
-dotnet run --project tools/slider-check              # fader gesture against made-up finger paths
-dotnet run --project tools/hover-check               # compact mixer opening and closing, the same way
-dotnet run --project tools/pads-check               # which note each pad plays, in every layout
-dotnet run --project tools/steps-check              # what each sequencer step shows and changes
-dotnet run --project tools/carry-check               # how a panel moves, tilts and turns with one or two hands
-dotnet run --project tools/transport-check           # hold to stop, tempo buttons, tap tempo, launch quantization
-dotnet run --project tools/palm-check                # when the palm menu opens, closes and stands still
-dotnet run --project tools/layout-check              # what saved layouts keep, and what their buttons do
-dotnet run --project tools/connection-check          # finding, pairing and dropping, against the real bridge (needs python3)
+python -m pytest bridge/tests remote_script/tests    # bridge, and the Remote Script with a fake Live
+dotnet build tools/csharp-check/check.csproj         # do the Unity scripts compile (no Unity needed)
 ```
 
-The spec lives in the project's product spec doc (draft v0.2). Phase 0 exit gate:
-median tap-to-Live latency under 20 ms (NFR-1 also asks for p95 under 35 ms).
+More checks run the app's own logic against made-up hands and messages; they are listed in
+[tools](tools/README.md). GitHub runs all of them on every push.

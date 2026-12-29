@@ -1,6 +1,6 @@
-# Clip launcher panel (Phase 1)
+# Clip launcher panel
 
-The first Phase 1 panel: Live's Session view as an 8-track by 8-scene grid on a
+Live's Session view as an 8-track by 8-scene grid on a
 smoked glass panel in the Perform workspace. Spec: Session mode, SES-1 to SES-6,
 WSP-2 (Perform locks editing), SPA-2 and SPA-3 (movable panels, remembered place).
 
@@ -42,76 +42,11 @@ track selection, spatial anchors (places are saved in the headset's tracking spa
 which holds while the Quest keeps the same boundary), the spec's fonts (it uses
 TextMeshPro's default font), and rounded panel corners.
 
-## New OSC messages
+## Check it in the headset
 
-The Remote Script now also sends `/livevr/scene`, `/livevr/clip/progress`, and arm and
-stop state in `/livevr/track`, and takes `/livevr/ring/move`, `/livevr/stop_all` and
-`/livevr/workspace`. The full list is at the top of
-[`remote_script/LiveVR/surface.py`](../remote_script/LiveVR/surface.py).
-
-## Try it
-
-### 1. Get the files (Mac, zsh)
-
-After the pull request is merged, on GitHub open the repo and choose
-**Code > Download ZIP**. Then in Terminal:
-
-```zsh
-cd ~/Downloads
-rm -rf LiveVR-main && unzip -q LiveVR-main.zip
-UNITY_PROJECT="/Volumes/1Tb/Unity Projects/livevrtest"
-cp -R LiveVR-main/unity/Assets/LiveVR/ "$UNITY_PROJECT/Assets/LiveVR/"
-cp -R LiveVR-main/remote_script/LiveVR/ ~/Music/Ableton/User\ Library/Remote\ Scripts/LiveVR/
-```
-
-`cp -R` overwrites the scripts but keeps Unity's `.meta` files, so the SpikeRig
-scene stays connected. Keep the quotes around the Unity path: it has a space.
-
-### 2. Live
-
-1. Quit and reopen Live, so it loads the new Remote Script. LiveVR should still be
-   picked under **Settings > Link, Tempo & MIDI**.
-2. Make a test set with more than 8 tracks and more than 8 scenes, so the arrows have
-   somewhere to go. Give it some clips in different colors, name a few scenes, color
-   one scene, arm one MIDI or audio track, and if you like put two tracks in a group.
-3. Check it without the headset, from the `LiveVR-main` folder:
-
-   ```zsh
-   cd ~/Downloads/LiveVR-main && python3 tools/osc_probe.py --seconds 5
-   ```
-
-   You should see `/livevr/ring [8, 8, 0, 0, <tracks>, <scenes>]`, `/livevr/scene`
-   lines with your scene names, `/livevr/track` lines ending in arm and stop numbers,
-   and Live should draw a colored box around the first 8 tracks and 8 scenes.
-
-### 3. Unity scene
-
-1. Switch to Unity and wait for it to compile. The Console should have no red errors.
-2. Open your SpikeRig scene and **File > Save As** a new scene, for example
-   `LiveVR Perform`. Keep the old scene for latency tests.
-3. In the new scene, select the **LiveVR** GameObject that has SpikeRig and untick it
-   in the Inspector (both open the same network ports).
-4. **GameObject > Create Empty**, name it `LiveVR App`, then **Add Component >
-   LiveVRApp**.
-5. Check the Inspector: **Tile Material** shows `Lit` and **Glass Material** shows
-   `LiveVR Glass` (Unity makes it in `Assets/LiveVR/Materials` a moment after you add
-   the component). If Glass Material stays empty, make one: **Assets > Create >
-   Material**, shader **Universal Render Pipeline/Unlit**, **Surface Type
-   Transparent**, color `#101114` with alpha 191, and drag it in.
-6. **File > Save**. In **File > Build Profiles**, add the open scene and untick the
-   SpikeRig scene, so the build starts in this one.
-
-Quick check in the Editor (optional): with the bridge and Live running on this Mac,
-set **Mac Address** to `127.0.0.1` and press Play. The panel appears steeply tilted in
-front of the camera; click tiles with the mouse to launch clips. Clear the address
-again before building.
-
-### 4. In the headset
-
-**File > Build Profiles > Build And Run**, then put the headset on. The panel opens
-about 44 cm in front of you, a bit below your eyes, tilted toward you.
-
-Go through these and note anything that looks or feels wrong:
+Use a set with more than 8 tracks and 8 scenes, so the arrows have somewhere to go: clips in different
+colors, a few named scenes, one armed track. `python3 tools/osc_probe.py --seconds 5` shows what Live
+sends without the headset, and Live draws a colored box around the 8 x 8 window.
 
 1. Tiles match Live: colors, names, empty slots as outlines, the armed track's empty
    slots with a plus.
@@ -132,6 +67,3 @@ Go through these and note anything that looks or feels wrong:
    front of you.
 9. Quit Live while the app runs: the panel dims, says *Reconnecting to Live...*, and
    ignores taps. Reopen Live: it lights up again within a few seconds.
-
-If launches feel hard to trigger in the air, try **LiveVRApp > Press Depth Mm** lower
-(it works while playing over Quest Link); 0 is for a panel resting on a desk.

@@ -1,4 +1,4 @@
-# Dock and compact mixer (Phase 1)
+# Dock and compact mixer
 
 Two ways to save room: a dock that hides panels and brings them back, and a mixer that
 stays small until you reach for it.
@@ -35,42 +35,16 @@ stays small until you reach for it.
 | Edge | Turns cyan when a hand is near and the mixer is about to open or is in use. |
 | Over other panels | The open mixer covers the lower edge of the macros or device panel. What it covers is hidden and can't be pressed until the mixer closes, and the rest of that panel dims to half. With the mixer pinned, the rest stays bright. A panel that reaches over the mixer from above, like the corner of the clip launcher, keeps working. |
 
-The macros panel now starts above the compact mixer rather than to the right of the clip
-launcher, so everything needs less turning of your head.
+The macros panel starts above the compact mixer, so that you turn your head less.
 
 **Settings** on **LiveVR App**: **Show Dock**, and **Compact Mixer** (off: always the full mixer,
 without a pin, and macros to the right of the clip launcher).
 
-The timings and the 10 cm come from a mockup used with a mouse. They still need a try with real
-hands; they are the constants at the top of `Interaction/HoverOpen.cs`.
+The timings and the 10 cm are the constants at the top of `Interaction/HoverOpen.cs`.
 
-## Try it
+## Check it in the headset
 
-### 1. Get the files (Mac, zsh)
-
-After the pull request is merged, on GitHub open the repo and choose
-**Code > Download ZIP**. Then in Terminal:
-
-```zsh
-cd ~/Downloads
-rm -rf LiveVR-main && unzip -q LiveVR-main.zip
-UNITY_PROJECT="/Volumes/1Tb/Unity Projects/livevrtest"
-cp -R LiveVR-main/unity/Assets/LiveVR/ "$UNITY_PROJECT/Assets/LiveVR/"
-```
-
-Live's Remote Script hasn't changed.
-
-### 2. Unity
-
-1. Switch to Unity and wait for it to compile. The Console should have no red errors.
-2. Open the `LiveVR Perform` scene. There is nothing to add: **LiveVR App** now has
-   **Show Dock** and **Compact Mixer** ticked.
-3. **File > Build Profiles > Build And Run**.
-
-### 3. In the headset
-
-Your panels come back where you left them. **Hold a left pinch for 1.5 s**, away from the
-panels, to see the new layout.
+Press **Recenter** first, to start from the standard layout.
 
 1. The mixer shows only names, faders and meters. Hold a hand over it: it opens, and the
    faders stay where they were.
@@ -83,6 +57,3 @@ panels, to see the new layout.
 7. Hide the mixer, quit the app and open it again: it is still hidden. Bring it back.
 8. Hide a panel, recenter, then bring it back: it takes its place in the new layout.
 9. Move the dock by its handle, restart: it is where you put it.
-
-Most useful to hear back: does the mixer **open when you want it to**, does it ever open or
-close **when you don't**, and is 0.8 s before it closes too short or too long?

@@ -1,4 +1,4 @@
-# Transport bar (Phase 1)
+# Transport bar
 
 A small bar with play, stop and tempo, just above your view of the clip launcher. **More** opens
 the rest above it.
@@ -47,45 +47,9 @@ away, behind More. Launch quantization can be changed, not only seen.
 The logic is in `Interaction/TransportLogic.cs`; `tools/transport-check` tests it with made-up
 presses. The new messages are listed at the top of `remote_script/LiveVR/surface.py`.
 
-## Try it
+## Check it in the headset
 
-These steps start from the merged version.
-
-### 1. Get the files (Mac, zsh)
-
-On GitHub, open the repo and choose **Code > Download ZIP**. Then in Terminal:
-
-```zsh
-cd ~/Downloads
-rm -rf LiveVR-main && unzip -q LiveVR-main.zip
-UNITY_PROJECT="/Volumes/1Tb/Unity Projects/livevrtest"
-cp -R LiveVR-main/unity/Assets/LiveVR/ "$UNITY_PROJECT/Assets/LiveVR/"
-cp -R LiveVR-main/remote_script/LiveVR/ ~/Music/Ableton/User\ Library/Remote\ Scripts/LiveVR/
-```
-
-The bridge app hasn't changed. `rm -rf` removes the old `LiveVR-main` folder, with its bridge and
-the latency logs in `bridge/logs`. If your bridge runs from there, set it up again as in
-[the setup guide](setup.md#2-mac-the-bridge).
-
-### 2. Live
-
-**Quit and reopen Live**, so it loads the new Remote Script. With the old one, play and stop work
-but the tempo buttons do nothing and everything behind More stays empty.
-
-Use a set you can spoil: these steps record into it.
-
-### 3. Unity
-
-1. Switch to Unity and wait for it to compile. The Console should have no red errors.
-2. Open the `LiveVR Perform` scene. There is nothing to add: **LiveVR App** now has
-   **Show Transport** ticked.
-3. **File > Build Profiles > Build And Run**.
-
-### 4. In the headset
-
-The bar opens straight ahead of you, just below eye level. If your panels aren't in front of you
-then, hold a left pinch for 1.5 s, away from the panels, to line everything up. That also moves
-panels you placed yourself.
+Use a set you can spoil: these steps record into it. If the bar isn't in front of you, press **Recenter**.
 
 1. Press **Play**. It turns green, and the dots follow Live's beat.
 2. Touch **Stop** briefly: the music goes on. Hold it: the music stops.
@@ -99,6 +63,3 @@ panels you placed yourself.
 10. Turn on **Record / Arrangement** and press **Less**: More shows a red dot.
 11. Change the tempo and the metronome on the Mac: the bar follows.
 12. Hide and show the bar with **Transport** in the dock.
-
-Most useful to hear back: can you **reach and read** the bar without it being in the way, is half a
-second the right **hold for Stop**, and does **tapping** find the tempo?

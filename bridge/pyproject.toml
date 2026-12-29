@@ -1,6 +1,6 @@
 [project]
 name = "livevr-bridge"
-version = "0.1.0"
+version = "0.9.0"
 description = "Mac bridge for LiveVR: headset note packets to IAC MIDI, with latency logging"
 requires-python = ">=3.9"
 dependencies = ["python-rtmidi>=1.5.8"]
