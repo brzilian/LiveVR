@@ -26,5 +26,6 @@ jobs:
       - run: dotnet run --project tools/edit-check
       - run: dotnet run --project tools/device-check
       - run: dotnet run --project tools/palm-check
+      - run: dotnet run --project tools/layout-check
       - run: dotnet run --project tools/reconnect-check
       - run: dotnet run --project tools/connection-check  # starts the Python bridge

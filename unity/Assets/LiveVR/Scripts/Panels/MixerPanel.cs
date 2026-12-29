@@ -269,9 +269,7 @@ namespace LiveVR.Panels
             _pin.Target.hoverTint = false; // the rim shows it
             _pin.Clicked += () =>
             {
-                _pinned = !_pinned;
-                PlayerPrefs.SetString(PinKey, _pinned ? "1" : "");
-                PlayerPrefs.Save();
+                SetOpened(!_pinned);
             };
             return _pin;
         }
@@ -457,6 +455,17 @@ namespace LiveVR.Panels
             SetText(_pin.Text, _pinned ? "Pinned" : "Pin");
             _pin.Text.color = ink;
             _pinRim.enabled = target.IsHovered || target.IsPressed;
+        }
+
+        /// <summary>Pinned.</summary>
+        public override bool Opened => _pinned;
+
+        public override void SetOpened(bool open)
+        {
+            if (!compact || _pinned == open) return;
+            _pinned = open;
+            PlayerPrefs.SetString(PinKey, _pinned ? "1" : "");
+            PlayerPrefs.Save();
         }
 
         /// <summary>Hidden in the dock: comes back compact, unless it is pinned.</summary>

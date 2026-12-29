@@ -20,7 +20,7 @@ stays small until you reach for it.
 | Icons | Mixer, Session (the clip launcher), Macros (in Produce [Device](device.md)), [Pads](pads.md), in Produce Steps (the [step sequencer](sequencer.md)), and [Transport](transport.md), 48 mm each. One press hides the panel; one more brings it back **where it was**. It shrinks into its icon and grows out of it in about 0.3 s. |
 | Showing or hidden | A panel that shows has a lit tile with a cyan bar. A hidden one is only an outline. |
 | Before you touch | The icon under your finger gets a cyan rim. |
-| Remembered | What is hidden stays hidden the next time you open the app, separately for Perform and Produce. |
+| Remembered | What is hidden stays hidden the next time you open the app, separately for Perform and Produce. A [saved layout](layouts.md) keeps it, too. |
 | Place | Opens just below the clip launcher the first time. It has the same [move handle](move-panels.md) and remembered place as the panels, and stays put in the room. |
 | Without Live | The dock still works. |
 

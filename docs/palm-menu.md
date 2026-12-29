@@ -1,12 +1,13 @@
 # Palm menu and settings (Phase 1)
 
 Turn your left palm to your face and a small menu appears high and to the right of your hand. Press its
-buttons with your right hand: switch between Perform and Produce, recenter, or open the settings.
+buttons with your right hand: switch between Perform and Produce, recenter, open the settings, or open
+and save [layouts](layouts.md).
 
 ```
-              [ Perform   ] [ Produce      ]
-              [ Play live ] [ Build tracks ]
-              [ Recenter  ] [ Settings     ]
+              [ Perform   ] [ Produce      ] | [ Layout 1 ] [ Layout 2 ]
+              [ Play live ] [ Build tracks ] |
+              [ Recenter  ] [ Settings     ] | [ Layout 3 ] [ Save     ]
    (palm)
 ```
 
@@ -19,7 +20,8 @@ buttons with your right hand: switch between Perform and Produce, recenter, or o
 | While open | It follows your hand and **stands still** when your other index finger comes within 8 cm. |
 | Closes | 0.4 s after you turn your palm away or lower your hand, never while a finger is on it. |
 | Perform, Produce | Cyan is the one you are in. Changes the panels in about 0.3 s; the menu stays, so you can go straight back. Playback and recording carry on. A note you are holding ends. |
-| Recenter | Puts the panels back in the standard layout in front of you. For 8 s the button is then **Undo**, which puts them back where they were. A panel you have moved by hand in between stays put. |
+| Recenter | Puts the panels back in the standard layout in front of you. For 8 s the button is then **Undo**, which puts them back where they were. A panel you have moved by hand in between stays put. Undo also shows after a layout button that made something unsaved go away. |
+| Layouts, Save | Three arrangements of your panels for each workspace. See [Saved layouts](layouts.md). |
 | Settings | Opens the settings where the menu was, and closes the menu. While they are open the button says **Close**. |
 | Without Live | The menu and the settings still work. |
 
@@ -72,7 +74,7 @@ UNITY_PROJECT="/Volumes/1Tb/Unity Projects/livevrtest"
 cp -R LiveVR-main/unity/Assets/LiveVR/ "$UNITY_PROJECT/Assets/LiveVR/"
 ```
 
-The bridge and Live's Remote Script have changed since, for pairing: copy those too, as in
+If your bridge or Live's Remote Script is from before pairing, copy those too, as in
 [Connection](connection.md#1-get-the-files-mac-zsh).
 
 ### 2. Unity

@@ -90,6 +90,7 @@ namespace LiveVR
         bool _byHand;             // the connection panel was opened from the settings, or to pair
         float _refusedSince = -1f;
 
+        PanelLayouts _layouts;
         WorkspaceKind _built;  // the workspace whose panels are up
         float _swapAt = -1f;   // when the old ones have shrunk away
         int _padsBuiltFor;     // pad size, mm
@@ -200,10 +201,12 @@ namespace LiveVR
         {
             _started = true;
             BuildPanels();
+            _layouts = new PanelLayouts(Panels, () => _dock);
             if (showPalmMenu)
             {
                 _menu = new GameObject("Palm menu").AddComponent<PalmMenu>();
                 _menu.hands = _hands;
+                _menu.layouts = _layouts;
                 _menu.WorkspaceChosen += kind => workspace = kind;
                 _menu.SettingsPressed += ToggleSettings;
             }
@@ -543,6 +546,7 @@ namespace LiveVR
             Look.SetOpacity(AppSettings.Opacity / 100f);
             UpdateWorkspace(); // the menu changes the field, and so can you in the Inspector while playing
             UpdatePadSize();
+            _layouts?.Step(_built, ready: _swapAt < 0f && workspace == _built);
             UpdateConnection();
         }
     }

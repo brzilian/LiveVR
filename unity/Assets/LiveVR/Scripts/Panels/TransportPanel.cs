@@ -159,12 +159,7 @@ namespace LiveVR.Panels
             _chevron = _more.Button.Icon.GetComponent<MeshFilter>();
             _recording = Look.Shape(_more.Button.Target.Face, "Recording", ShapeMesh.Disc(0.003f), Look.Record);
             _recording.transform.localPosition += new Vector3(0, 0, 0.0175f);
-            _more.Button.Clicked += () =>
-            {
-                _wantOpen = !_wantOpen;
-                PlayerPrefs.SetString(OpenKey, _wantOpen ? "1" : "0");
-                PlayerPrefs.Save();
-            };
+            _more.Button.Clicked += () => SetOpened(!_wantOpen);
 
             _live = Words("Live", 200f, 9f, 40f, 8f, 0.0043f, TextAlignmentOptions.Left, Green, false);
             _live.text = "Live";
@@ -180,6 +175,16 @@ namespace LiveVR.Panels
                 _dots[i] = Look.Shape(transform, "Beat " + (i + 1), ShapeMesh.Disc(0.5f), DarkDot);
                 _dots[i].enabled = false;
             }
+        }
+
+        /// <summary>Its other part shows, or is about to.</summary>
+        public override bool Opened => _wantOpen;
+
+        public override void SetOpened(bool open)
+        {
+            _wantOpen = open;
+            PlayerPrefs.SetString(OpenKey, _wantOpen ? "1" : "0");
+            PlayerPrefs.Save();
         }
 
         void BuildPart()

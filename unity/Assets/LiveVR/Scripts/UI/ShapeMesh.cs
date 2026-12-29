@@ -67,6 +67,27 @@ namespace LiveVR.UI
             return Build(v, t, "Frame");
         });
 
+        /// <summary>The outline of a rectangle in dashes: nothing here yet.</summary>
+        public static Mesh DashedFrame(float w, float d, float line, float dash) => Cached($"dashed{w}:{d}:{line}:{dash}", () =>
+        {
+            var v = new List<Vector3>(); var t = new List<int>();
+            float x = w / 2, z = d / 2;
+            int across = Mathf.Max(1, (int)(w / (2f * dash))), up = Mathf.Max(1, (int)(d / (2f * dash)));
+            for (int i = 0; i < across; i++)
+            {
+                float from = -x + w * (i + 0.25f) / across, to = from + w * 0.5f / across;
+                Rect(v, t, from, z - line, to, z);
+                Rect(v, t, from, -z, to, -z + line);
+            }
+            for (int i = 0; i < up; i++)
+            {
+                float from = -z + d * (i + 0.25f) / up, to = from + d * 0.5f / up;
+                Rect(v, t, -x, from, -x + line, to);
+                Rect(v, t, x - line, from, x, to);
+            }
+            return Build(v, t, "Dashed frame");
+        });
+
         /// <summary>A triangle pointing along <paramref name="dir"/> (in the XZ plane), e.g. a play mark or an arrow.</summary>
         public static Mesh Triangle(float size, Vector2 dir) => Cached($"tri{size}:{dir.x}:{dir.y}", () =>
         {
@@ -328,6 +349,17 @@ namespace LiveVR.UI
                 i.Line(12f + 4f * sx, 12f + 9f * sy, 12f + 9f * sx, 12f + 9f * sy, 2f);
             }
             i.Dot(12f, 12f, 2.6f);
+        });
+
+        /// <summary>An arrow into a tray: keep this.</summary>
+        public static Mesh SaveIcon(float size) => Drawn("Save icon", size, 0f, i =>
+        {
+            i.Line(12f, 3.5f, 12f, 14f, 2.3f);
+            i.Line(7.5f, 10.5f, 12f, 15f, 2.3f);
+            i.Line(16.5f, 10.5f, 12f, 15f, 2.3f);
+            i.Line(4f, 15.5f, 4f, 20f, 2f);
+            i.Line(4f, 20f, 20f, 20f, 2f);
+            i.Line(20f, 20f, 20f, 15.5f, 2f);
         });
 
         /// <summary>Two sliders.</summary>

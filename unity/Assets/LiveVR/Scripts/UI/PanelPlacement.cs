@@ -18,7 +18,8 @@ namespace LiveVR.UI
     /// the next launch it comes back to the same place.
     /// Recenter brings every panel back in front of you, e.g. after the headset's floor or boundary
     /// was reset. The palm menu does it, and so does a pinch held for 1.5 s, away from the panels,
-    /// with the hand that holds that menu. For a few seconds it can be undone.
+    /// with the hand that holds that menu. For a few seconds it can be undone. It also sets the
+    /// <see cref="Front"/> that saved layouts (Panels/PanelLayouts) open around.
     ///
     /// Places are saved in the headset's tracking space (PlayerPrefs). That holds while the
     /// Quest keeps the same boundary; spatial anchors (SPA-3) can replace it later.
@@ -79,10 +80,26 @@ namespace LiveVR.UI
 
         public const float UndoSeconds = 8f;
         [AutoStaticsCleanup] static readonly List<PanelPlacement> _all = new List<PanelPlacement>(); // hidden ones too
-        [AutoStaticsCleanup] static float _recenteredAt = -UndoSeconds; // the last time the panels were recentered
+        [AutoStaticsCleanup] static float _undoSince = -UndoSeconds; // when something happened that can be undone
+        /// <summary>Counts recenters, so that others notice one.</summary>
+        [AutoStaticsCleanup] public static int Recenters;
+        /// <summary>Changes whenever there is something else, or nothing, to undo.</summary>
+        [AutoStaticsCleanup] public static int UndoTurn;
         Pose? _before; // where this one was then
         Pose? _owed;   // hidden in the dock when it was sent somewhere: it goes there when it comes back
         Pose _home;    // its place while it is hidden, or on its way into or out of the dock
+
+        const float GlideSeconds = 0.3f;
+        Pose _glideFrom, _glideTo;
+        float _glide = 1f; // 0 to 1: how far along it is
+        /// <summary>On its way to another place by itself.</summary>
+        public bool Gliding => _glide < 1f;
+
+        const string FrontKey = "LiveVR.Front";
+        const float LostBeyond = 2.5f; // a place this far away means that the tracking origin moved (new boundary)
+        [AutoStaticsCleanup] static Front? _front;
+        [AutoStaticsCleanup] static Front? _frontBefore;    // for the undo of a recenter
+        [AutoStaticsCleanup] static bool _frontRead, _anyRestored;
 
         /// <summary>The palm menu is open. A pinch with a palm turned to you is the Quest's own gesture, not a recenter.</summary>
         [AutoStaticsCleanup] public static bool PinchBlocked;
@@ -129,12 +146,17 @@ namespace LiveVR.UI
                         if (!attachTo._placed) return;
                         Place(Attached(new Pose(attachTo.transform.position, attachTo.transform.rotation)));
                     }
-                    else if (Neighbor == null) PlaceInFront(head);
+                    else if (Neighbor == null)
+                    {
+                        PlaceInFront(head);
+                        NoteFront(head);
+                    }
                     else if (Neighbor._placed) PlaceBeside(head); // it may have been moved: go where it is
                     else return;
                 }
                 _placed = true;
             }
+            if (Gliding) Glide();
             if (hands == null) return;
 
             for (int h = 0; h < 2; h++)
@@ -149,6 +171,7 @@ namespace LiveVR.UI
                 {
                     if (!IsGrabbed) _grabbedFrom = transform.position;
                     _before = null; // moved by hand since the recenter: an undo leaves it here
+                    _glide = 1f;    // and it stops where it is
                     _holding[h] = true;
                     _regrip = true;
                     // Also keeps a second hand on the handle from counting as the recenter pinch.
@@ -200,34 +223,116 @@ namespace LiveVR.UI
                 p._before = p.Here;
                 p.GoTo(p.FrontPose(from));
             }
-            _recenteredAt = Time.unscaledTime;
+            var old = Front;
+            SetFront(FrontOf(from));
+            _frontBefore = old;
+            _undoSince = Time.unscaledTime;
+            UndoTurn++;
+            Recenters++;
         }
 
-        /// <summary>The last recenter was a moment ago and its panels are still here.</summary>
-        public static bool CanUndo => Time.unscaledTime - _recenteredAt < UndoSeconds;
+        /// <summary>The last recenter, or whatever else offered it, was a moment ago and its panels are still here.</summary>
+        public static bool CanUndo => Time.unscaledTime - _undoSince < UndoSeconds;
+
+        /// <summary>For the next few seconds something can be undone.</summary>
+        /// <param name="places">The panels are about to move: take note of where they are.</param>
+        public static void OfferUndo(bool places)
+        {
+            foreach (var p in _all) p._before = places && p._placed && p.remembered && !p.IsGrabbed ? p.Here : (Pose?)null;
+            _frontBefore = null;
+            _undoSince = Time.unscaledTime;
+            UndoTurn++;
+        }
 
         /// <summary>Puts the panels back where they were before the recenter.</summary>
         public static void Undo()
         {
             foreach (var p in _all)
                 if (p._before != null) p.GoTo(p._before.Value);
+            if (_frontBefore != null) SetFront(_frontBefore.Value);
             ForgetUndo();
+        }
+
+        /// <summary>Where the user's front is; null if they have never recentered and no panel had to be put in front of them.</summary>
+        public static Front? Front
+        {
+            get
+            {
+                if (_frontRead) return _front;
+                _frontRead = true;
+                return _front = Interaction.Front.Parse(PlayerPrefs.GetString(FrontKey, ""));
+            }
+        }
+
+        public static void SetFront(Front front)
+        {
+            _frontRead = true;
+            _front = front;
+            _frontBefore = null;
+            PlayerPrefs.SetString(FrontKey, front.ToString());
+            PlayerPrefs.Save();
+        }
+
+        static Front FrontOf(Pose head)
+        {
+            var ahead = Vector3.ProjectOnPlane(head.rotation * Vector3.forward, Vector3.up);
+            return new Front(Num(head.position), Mathf.Atan2(ahead.x, ahead.z) * Mathf.Rad2Deg);
+        }
+
+        /// <summary>
+        /// A panel without a saved place was put straight ahead. If none came back to a saved one, or the
+        /// boundary is another one, that is the user's front. Otherwise it stays: they may have looked aside.
+        /// </summary>
+        static void NoteFront(Transform head)
+        {
+            var front = Front;
+            if (front == null || !_anyRestored || front.Value.FloorDistance(Num(head.position)) > LostBeyond)
+                SetFront(FrontOf(new Pose(head.position, head.rotation)));
+            _anyRestored = true; // the ones after it stand by this front
         }
 
         public static void ForgetUndo()
         {
             foreach (var p in _all) p._before = null;
-            _recenteredAt = -UndoSeconds;
+            _frontBefore = null;
+            _undoSince = -UndoSeconds;
+            UndoTurn++;
         }
 
         /// <summary>Its place, also while it is hidden in the dock.</summary>
-        public Pose Here => _owed ?? (isActiveAndEnabled ? new Pose(transform.position, transform.rotation) : _home);
+        public Pose Here => _owed ?? (!isActiveAndEnabled ? _home : Gliding ? _glideTo : new Pose(transform.position, transform.rotation));
 
-        void GoTo(Pose to)
+        /// <summary>Moves there by itself, or waits there if it is hidden, and remembers the place.</summary>
+        public void GoTo(Pose to)
         {
-            if (isActiveAndEnabled) Place(to);
+            if (isActiveAndEnabled)
+            {
+                _glideFrom = new Pose(transform.position, transform.rotation);
+                _glideTo = to;
+                _glide = 0f;
+            }
             else _owed = to; // the dock is moving it, or it is hidden
             Save(to);
+        }
+
+        void Glide()
+        {
+            _glide = Mathf.Clamp01(_glide + Time.unscaledDeltaTime / GlideSeconds);
+            if (!Gliding)
+            {
+                Place(_glideTo);
+                return;
+            }
+            float t = _glide * _glide * (3f - 2f * _glide);
+            transform.SetPositionAndRotation(Vector3.Lerp(_glideFrom.position, _glideTo.position, t), Quaternion.Slerp(_glideFrom.rotation, _glideTo.rotation, t));
+        }
+
+        /// <summary>If it is on its way somewhere, it is there now.</summary>
+        public void Arrive()
+        {
+            if (!Gliding) return;
+            _glide = 1f;
+            Place(_glideTo);
         }
 
         /// <summary>Opens the panel here instead of looking for its place.</summary>
@@ -329,7 +434,8 @@ namespace LiveVR.UI
 
         void OnDisable()
         {
-            _home = new Pose(transform.position, transform.rotation);
+            _home = Gliding ? _glideTo : new Pose(transform.position, transform.rotation);
+            _glide = 1f;
             for (int h = 0; h < 2; h++)
             {
                 if (_holding[h]) Fingertips.ReleaseCapture(h, this);
@@ -357,8 +463,8 @@ namespace LiveVR.UI
             for (int i = 0; i < 7; i++)
                 if (!float.TryParse(parts[i], NumberStyles.Float, CultureInfo.InvariantCulture, out v[i])) return false;
             var pos = new Vector3(v[0], v[1], v[2]);
-            // A place far away means the tracking origin moved (new boundary): start in front instead.
-            if (Vector3.Distance(pos, head.position) > 2.5f) return false;
+            if (Vector3.Distance(pos, head.position) > LostBeyond) return false; // start in front instead
+            _anyRestored = true;
             transform.SetPositionAndRotation(pos, new Quaternion(v[3], v[4], v[5], v[6]));
             return true;
         }
