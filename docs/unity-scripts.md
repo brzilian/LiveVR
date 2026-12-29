@@ -35,17 +35,17 @@ In each, `Start` builds the panel and `Update` refreshes what it shows.
 | `GlassPanel` | Component (base) | What all panels have in common: the glass and its edge, the title row, the move handle, the arrow buttons, dimming while Live is away, and shrinking into the dock. | The frame of every panel at once, and the show and hide animation |
 | `ClipLauncherPanel` | Component | Live's Session view: 8 by 8 clips, scenes, stop buttons and arrows. [More](clip-launcher.md) | The grid's layout |
 | `EditColumn` | Class | The Duplicate, Quantize, Delete and Undo column on the clip launcher, in Produce only. [More](editing.md) | Its buttons, grid choices and messages |
-| `MixerPanel` | Component | Eight tracks and the master: volume, pan, mute, solo, arm, stop, meters and sends. Small until a hand comes near. [More](mixer.md) | Strip layout, meter colors, opening animation |
+| `MixerPanel` | Component | Eight tracks and the master: volume, pan, mute, solo, arm, stop, meters and sends. When you choose a send, the faders set that send and the master strip becomes its return track. Small until a hand stays over it, unless pinned. [More](mixer.md) | Strip layout, meter colors, opening animation |
 | `MacrosPanel` | Component | The macros of the rack selected in Live, as eight dials. Perform only. [More](macros.md) | Dial size and spacing |
-| `DevicePanel` | Component | Every control of the device selected in Live, eight at a time, and the devices around it. Produce only. [More](device.md) | Its layout, and what a dial, switch or list looks like |
-| `PadsPanel` | Component | Drum pads and note pads, with accent, velocity, octave and the key picker. Decides which note a pad sends and when it ends. [More](pads.md) | Pad layout and colors, the key picker |
-| `SequencerPanel` | Component | 32 steps of one MIDI clip, one sound at a time. Produce only. [More](sequencer.md) | Its layout, the four modes and their hints |
-| `TransportPanel` | Component | Play, hold to stop and tempo; behind More: recording, overdub, metronome, tap, undo, launch quantization. [More](transport.md) | Its layout and colors |
+| `DevicePanel` | Component | Every control of the device selected in Live, eight at a time: dials, switches, and lists to choose from. Also moves between tracks, devices and racks. Produce only. [More](device.md) | Its layout, and what a switch or list looks like. Dials are in `TouchDial`. |
+| `PadsPanel` | Component | Drum pads and note pads, with accent, velocity, octave and the key picker. Decides which note a pad sends and when it ends, and arms the track on the first press. [More](pads.md) | Pad layout and colors, the key picker |
+| `SequencerPanel` | Component | 32 steps of one MIDI clip, one sound at a time; also the clip's length, doubling and quantize. You pick the clip on the clip launcher. Produce only. [More](sequencer.md) | Its layout, the four modes and their hints |
+| `TransportPanel` | Component | Play, hold to stop, tempo and the beat; behind More: song position, recording, overdub, metronome, tap, undo, launch quantization. [More](transport.md) | Its layout and colors |
 | `DockPanel` | Component | One icon per panel, to hide it or bring it back. Remembers what is hidden. [More](dock.md) | Icon tile size and look. The list of icons is in `LiveVRApp`. |
-| `PalmMenu` | Component | The menu beside your palm: Perform, Produce, Recenter, Settings and three layouts. Not a `GlassPanel`, because it follows the hand. [More](palm-menu.md) | Its buttons and size |
+| `PalmMenu` | Component | The menu beside your palm: Perform, Produce, Recenter, Settings, Save and three layouts. If it doesn't open, says why. Not a `GlassPanel`, because it follows the hand. [More](palm-menu.md) | Its buttons and size |
 | `PanelLayouts` | Class | Saves how the panels are arranged and brings an arrangement back. [More](layouts.md) | What a saved layout includes |
-| `SettingsPanel` | Component | The settings, opened from the palm menu. [More](palm-menu.md) | Its rows and words |
-| `ConnectionPanel` | Component | Finds the Mac, takes the pairing code, and says what to check when something doesn't answer. One panel with several pages. [More](connection.md) | Its pages, words and advice |
+| `SettingsPanel` | Component | The settings, opened from the palm menu, and a way to the connection panel. [More](palm-menu.md) | Its rows and words |
+| `ConnectionPanel` | Component | Finds the Mac, takes the pairing code or a typed address, and says what to check when something doesn't answer. One panel with several pages. [More](connection.md) | Its pages, words and advice |
 | `PanelCover` | Class | When a panel opens on top of others, hides what lies under it and stops it from reacting to touch. | How close counts as "under" |
 
 ## Interaction
@@ -61,7 +61,7 @@ The controls you touch, and the rules behind them.
 | `ClipTile` | Component | One clip slot. Draws its state in Live (empty, stopped, queued, playing, recording) and launches it. | How clip states look |
 | `PlayPad` | Component | One drum or note pad: name, velocity bar and glow. `PadsPanel` tells it what to show. | How a pad looks |
 | `StepTile` | Component | One sequencer step: how full it is shows the velocity, stripes show chance, a band shows a long note. | How a step looks |
-| `TouchSlider` | Component | A fader or a pan slider that you press and drag with one finger. Shows your value while you hold it, Live's otherwise. | How faders look |
+| `TouchSlider` | Component | A fader, or a sideways slider for pan and settings, that you press and drag with one finger. Shows your value while you hold it, Live's otherwise. | How faders look |
 | `TouchDial` | Component | A round `TouchSlider`, for macros and device controls. | How dials look |
 | `VelocityDrag` | Component | An invisible `TouchSlider` lying over a pad or a step, to set velocity, chance or length by dragging. | Rarely needed |
 | `NotePad` | Component | A simple pad with one fixed note. Only `SpikeRig` uses it; the app's pads are `PlayPad`. | Rarely needed |
@@ -76,7 +76,7 @@ The controls you touch, and the rules behind them.
 | `QuickTaps` | Rules | What counts as a double tap on a dial, which resets it. | `device-check` |
 | `HoverOpen` | Rules | When the compact mixer opens and closes for a hand. | `hover-check` |
 | `SendChoice` | Rules | Whether the mixer's faders set volume or a send, and which one. | `hover-check` |
-| `PalmOpen` | Rules | When a turned palm opens the palm menu, and when the menu stands still. | `palm-check` |
+| `PalmOpen` | Rules | When a turned palm opens the palm menu, when the menu stands still, where it goes beside the hand, and why it stays closed. | `palm-check` |
 | `PanelCarry` | Rules | Where a panel goes while one or two hands hold it: its tilt by height, and its turn. | `carry-check` |
 | `EyeLevel` | Rules | Where the connection panel stands: straight ahead, until you have looked at it. | `connection-check` |
 | `ConnectionWatch` | Rules | When a dropped connection shows a banner, and when the whole panel. | `connection-check` |
@@ -89,10 +89,10 @@ The controls you touch, and the rules behind them.
 
 | Script | Kind | What it does | Open it to change |
 | --- | --- | --- | --- |
-| `Look` | Global | The visual style in one place: colors, materials, and the methods that make a flat shape or a line of text. | Colors, text |
+| `Look` | Global | The visual style in one place: colors, materials, and the methods that make a flat shape or a line of text. | Shared colors, text. Colors with one meaning are in the script that uses them. |
 | `ShapeMesh` | Global | Draws every icon, outline and ring as a mesh, so no art files are needed. | Icons |
 | `PanelPlacement` | Component | Puts a panel in its place, lets hands move it, and remembers where it was. Also does Recenter and its undo. [More](move-panels.md) | First position, distance and tilt |
-| `MoveHandle` | Component | The bar under each panel that you pinch. It only draws and says whether a pinch is on it; `PanelPlacement` does the moving. | How the bar looks, its hint words |
+| `MoveHandle` | Component | The bar under each panel that you pinch. It opens wider while held, for a second hand that turns the panel. It only draws and says whether a pinch is on it; `PanelPlacement` does the moving. | How the bar looks, its hint words |
 | `ConnectionBanner` | Component | The small "Reconnecting" sign over a panel. | Its size and look. The words are in `LiveVRApp`. |
 | `RoomDim` | Component | Darkens the room behind the panels, if the settings say so. | How dark, how fast |
 | `ClickSound` | Global | Plays the button click, and works out why it can't be heard. | The two volume levels |
@@ -132,7 +132,7 @@ and `reconnect-check`. `device-check` tests `DeviceModel`.
 | --- | --- | --- | --- |
 | `PadLayout` | Rules | Which note each pad plays, note names, and the list of scales. | `pads-check` |
 | `StepClip` | Rules | The clip open in the sequencer: its notes as Live sent them, with your newest changes on top until Live confirms them. | `steps-check` |
-| `StepGrid` | Rules | The 32 steps as a window on that clip: which part, how fine, which sound. | `steps-check` |
+| `StepGrid` | Rules | The 32 steps as a window on that clip: which part, how fine, which sound. Also words such as "Bars 1-2 of 4". | `steps-check` |
 
 ## If you write a new script
 

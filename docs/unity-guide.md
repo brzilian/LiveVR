@@ -139,8 +139,10 @@ flowchart LR
 ```
 
 **Switching between Perform and Produce destroys the panels and builds new ones.** Panels work out
-their size once, in `Start`, so making new ones is simpler than resizing. Nothing is lost, because
-what the panels show is kept in `LiveClient`, and what you chose is kept in PlayerPrefs.
+their size once, in `Start`, so making new ones is simpler than resizing. What
+the panels show is kept in `LiveClient`, and most of what you chose is kept in PlayerPrefs, so both are
+still there. A few momentary choices start over: Accent on the pads, the mode on the sequencer, and which
+send the mixer is on.
 
 | | Perform | Produce |
 | --- | --- | --- |
@@ -233,15 +235,20 @@ sequenceDiagram
     Note over T: lights up, the ring starts to fill
 ```
 
-**Faders and dials** work like the clip, with one exception: while your finger holds one it shows
-your finger's value, and a moment after you let go it shows Live's again.
+**Some controls don't wait.** Where waiting would feel slow, the app shows your change at once and Live
+has the last word:
+
+- A fader or dial shows your finger's value while you hold it. A moment after you let go it shows
+  Live's again.
+- Sequencer steps, the tempo, launch quantization, and the switches and lists on the device panel change
+  right away. If Live doesn't confirm the change within a second or two, they go back to what Live has.
 
 ## Prefab habits, and what replaces them here
 
 | In a prefab project | Here |
 | --- | --- |
 | A button prefab | `PanelButton.Create(...)`. Change that method and every button in the app changes, as with a prefab. |
-| A panel prefab | A panel script, such as `MixerPanel`. Its `Start` method is the "prefab": it reads from the top of the panel to the bottom. |
+| A panel prefab | A panel script, such as `MixerPanel`. Its `Start` method is the "prefab". On the larger panels, `Start` calls one method per part, such as `BuildHeader` or `BuildPads`. |
 | A base prefab with variants | A base class: every panel builds on `GlassPanel`, and `TouchDial` is a `TouchSlider` that draws itself differently. |
 | Overriding a value on an instance | Setting it just after creating the object, e.g. `target.size = ...` |
 | Dragging a reference into a slot | An assignment in code, e.g. `panel.live = _live` in `LiveVRApp.OpenPanel` |
@@ -272,9 +279,9 @@ Inspector before pressing Play.
 
 | I want to change... | Look in |
 | --- | --- |
-| Colors | `UI/Look.cs`, the list at the top |
+| Colors | `UI/Look.cs`, the list at the top, for those that many panels share. A color with one meaning is at the top of its own script, e.g. mute yellow in `MixerPanel`, the accent's amber in `PadsPanel`, a step's grays in `StepTile`. The cyan is in two places: `Look.cs` and `PokeTarget.cs`. |
 | Clip tile and button sizes, text size | `Workspace.cs`, `For(...)`, one line for Perform and one for Produce |
-| Sizes and positions on one panel | That panel's script in `Panels/`: the constants at the top, then `Start` |
+| Sizes and positions on one panel | That panel's script in `Panels/`: the constants at the top, then `Start` and the methods whose names begin with `Build` |
 | Words on a panel | That panel's script; search for the words |
 | An icon | `UI/ShapeMesh.cs`, one method per icon |
 | How far a button lifts and sinks, its flash and hover tint | `Interaction/PokeTarget.cs`, `UpdateVisual` |
@@ -302,7 +309,8 @@ Inspector before pressing Play.
 4. **The color of a material is ignored.** `Look` sets the color on each object. Other material
    properties, such as smoothness, do count. The default Tile Material belongs to the URP package and can't
    be edited, so make your own URP Lit material and drag it onto **Tile Material**.
-5. **What you see may be remembered.** Panel places, layouts, settings, hidden panels and the pairing
+5. **What you see may be remembered.** Panel places, layouts, settings, hidden panels, the pairing, choices
+   on a panel (such as scale, step size or the mixer's pin) and which first-time hints you no longer need
    are in PlayerPrefs. In the Editor, **Edit > Clear All PlayerPrefs** gives you a first launch
    again. It also removes the pairing and anything else the project keeps there. The Editor and the
    headset each have their own.
@@ -385,7 +393,7 @@ Then, in `LiveVRApp.cs`:
 
 - Every change is readable text. On GitHub you can see exactly what moved and by how much, which
   is hard with scene and prefab files.
-- Panels can calculate themselves. The same script makes the Perform and the Produce size,
+- Sizes can be calculated. The same scripts make the Perform and the Produce size,
   three pad sizes, and a grid of any number of tiles.
 - There are no references to lose. A missing script or an empty slot in a prefab can't happen,
   apart from the two materials on `LiveVRApp`.
