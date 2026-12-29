@@ -4,12 +4,21 @@
 dials, drum pads and a step sequencer float in your room on smoked glass panels, and you play them
 with your bare hands over home Wi-Fi.
 
+![The Perform workspace: the clip launcher in front of you with the transport bar above it and the dock below, macros and mixer on the left, drum pads on the right](docs/images/perform.png)
+
+*The Perform workspace. The pictures on this page are design mockups, not captures from the headset.
+The panels are drawn closer together than they open around you.*
+
 What changed in each version is in the [changelog](CHANGELOG.md).
 
 ## What you can do with it
 
 There are two workspaces, each with its own arrangement of panels. **Perform** is for playing live
 and locks everything that edits clips. **Produce** is for building tracks.
+
+![The Produce workspace: the step sequencer in front of you with the open transport bar above it and the dock below, device panel and mixer on the left, the clip launcher with its editing buttons on the right](docs/images/produce.png)
+
+*The Produce workspace, with the step sequencer in the middle and the editing buttons beside the clips.*
 
 | Panel | What it does | Where |
 | --- | --- | --- |
@@ -27,6 +36,14 @@ and locks everything that edits clips. **Produce** is for building tracks.
 | [Connection](docs/connection.md) | Finds your Mac, pairs once with a code, says what is wrong when it drops | Both |
 
 Every panel can be [moved, tilted and turned](docs/move-panels.md), and stays where you put it.
+
+<p>
+  <img src="docs/images/mixer-sends.png" width="49%" alt="A hand on the open mixer: the faders set how much of each track goes to the reverb">
+  <img src="docs/images/palm-menu.png" width="49%" alt="An open palm with the palm menu beside it: Perform, Produce, Recenter, Settings and the saved layouts">
+</p>
+
+*Left: the mixer opens when your hand is over it, and its faders can set sends too. Right: turn your
+palm to your face to switch workspace or open a saved layout.*
 
 ## Install
 
