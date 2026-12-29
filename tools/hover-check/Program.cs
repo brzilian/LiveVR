@@ -16,7 +16,7 @@ static class Program
         };
         public float Now = 10f, OpenedAt = -1f, ClosedAt = -1f;
         public int Changes;
-        public bool Held, Pinned, Frozen;
+        public bool Held, Pinned, Frozen, Linger, Elsewhere;
         readonly Random _random = new Random(1);
 
         float Jitter() => ((float)_random.NextDouble() - 0.5f) * 0.001f; // half a millimeter either way
@@ -47,7 +47,7 @@ static class Program
         {
             Now += Dt;
             bool was = Hover.Open;
-            Hover.Step(Now, Held, Pinned, Frozen);
+            Hover.Step(Now, Held, Pinned, Frozen, Linger, Elsewhere);
             if (Hover.Open == was) return;
             Changes++;
             if (Hover.Open) OpenedAt = Now; else ClosedAt = Now;
@@ -139,6 +139,52 @@ static class Program
         s = Opened();
         s.Hover.Close();
         Check("hiding it makes it compact", !s.Hover.Open);
+
+        // On a send: time to pull back and listen.
+        s = Opened();
+        s.Linger = true;
+        start = s.Now;
+        s.Away(9f);
+        Check("on a send: still open 9 s after the hand has left", s.Hover.Open);
+        s.Away(2f);
+        Check("on a send: closes after 10 s", !s.Hover.Open && s.ClosedAt - start > 9.9f && s.ClosedAt - start < 10.1f, $"{s.ClosedAt - start:0.00} s");
+        s = Opened();
+        s.Linger = true;
+        s.Away(5f);
+        s.Elsewhere = true;
+        start = s.Now;
+        s.Away(0.6f);
+        Check("on a send: a hand brushing the panel above does not close it", s.Hover.Open);
+        s.Elsewhere = false;
+        s.Away(1f);
+        s.Elsewhere = true;
+        start = s.Now;
+        s.Away(1f);
+        Check("on a send: a hand settling on the panel above closes it after 0.8 s", !s.Hover.Open && s.ClosedAt - start > 0.78f && s.ClosedAt - start < 0.85f,
+            $"{s.ClosedAt - start:0.00} s");
+        s = Opened();
+        s.Linger = s.Elsewhere = true;
+        s.Stay(3f, 0.1f, 0.1f, 0.03f);
+        Check("on a send: one hand on the mixer keeps it open while the other is on the panel above", s.Hover.Open && s.Changes == 1);
+        s.Pinned = true;
+        s.Away(12f);
+        Check("on a send: pinned stays open", s.Hover.Open);
+
+        var c = new SendChoice();
+        Check("the faders start on volume", !c.OnSend && !c.Choose(2) && !c.OnSend);
+        c.SetCount(2);
+        Check("a send can be chosen, but not one that isn't there", c.Choose(1) && c.Selected == 1 && c.Choose(2) && !c.OnSend);
+        c.Choose(1);
+        Check("one more return track changes nothing", !c.SetCount(6) && c.Selected == 1);
+        c.NextPage();
+        Check("the arrow shows the next sends and leaves the faders alone", c.Paged && c.First == 4 && c.Selected == 1);
+        c.NextPage();
+        Check("and goes round", c.First == 0);
+        c.NextPage();
+        Check("one fewer goes back to volume, on the first page if need be", c.SetCount(4) && !c.OnSend && c.First == 0 && !c.Paged);
+        Check("Live's letter is shown once", SendChoice.ShortName("A-Reverb", 0) == "Reverb" && SendChoice.ShortName("B Delay", 1) == "Delay" &&
+            SendChoice.ShortName("Big Room", 1) == "Big Room" && SendChoice.ShortName("A", 0) == "" && SendChoice.FullName("C-", 2) == "C" &&
+            SendChoice.FullName("Hall", 0) == "A Hall");
 
         Console.WriteLine(_failed == 0 ? "All hover checks passed." : $"{_failed} hover checks failed.");
         return _failed == 0 ? 0 : 1;

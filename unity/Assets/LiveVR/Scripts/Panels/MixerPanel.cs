@@ -10,7 +10,7 @@ using UnityEngine;
 namespace LiveVR.Panels
 {
     /// <summary>
-    /// The mixer (Mix mode, spec MIX-1 to MIX-3 without sends): one strip for each of the
+    /// The mixer (Mix mode, spec MIX-1 to MIX-3): one strip for each of the
     /// eight tracks the clip launcher shows, and the master.
     ///
     ///   Mix · Perform                                         Live 120.0 BPM
@@ -21,12 +21,17 @@ namespace LiveVR.Panels
     ///   [fader]  [fader]  [fader]  with a meter beside each            [fader]
     ///   [M][S]   [M][S]   [M][S]
     ///   [arm][stop] ...
-    ///   [&lt;&lt;] [&lt;] [&gt;] [&gt;&gt;]    Tracks 1-8 of 12                      [Pin]
+    ///   [&lt;&lt;] [&lt;] [&gt;] [&gt;&gt;]  1-8 of 12  [Volume]  [A Reverb] [B Delay] ...  [Pin]
     ///                        (=== move handle ===)
     ///
     /// With nobody near it shows only names, faders and meters. It opens into the layout above
     /// when a hand stays over it (<see cref="HoverOpen"/>), and Pin, at the bottom right, keeps
     /// it open. The faders stay where they are, so none moves under a finger on its way.
+    ///
+    /// The buttons in the bottom row choose what the faders set: volume, or how much of each track
+    /// goes to one return track (<see cref="SendChoice"/>). The columns then take the return's color,
+    /// the caps carry its letter, and the last strip is the return track instead of the master. A
+    /// mixer that has closed always sets volume, so a fader grabbed in a hurry is never a send.
     ///
     /// Press down on a fader anywhere with one finger and slide. The arrows
     /// move the same window as the clip launcher's, so both always show the same tracks.
@@ -54,6 +59,11 @@ namespace LiveVR.Panels
         const float CompactAbove = 0.023f; // glass past the faders' far end: room for the names
         const float OpenSeconds = 0.2f;
         const float PinWidth = 0.052f, PinIcon = 0.010f;
+        // The bottom row, from the left edge of the first arrow.
+        const float PositionX = 0.112f, PositionW = 0.054f, VolumeX = 0.172f, VolumeW = 0.056f, SendsX = 0.242f, SendGap = 0.010f;
+        const float SendW = 0.052f, SendPagedW = 0.044f, MoreW = 0.022f;
+        const float SwitchSeconds = 0.15f; // the caps glide to their new places
+        const float AskForScriptAfter = 4f;
 
         static readonly Color MuteYellow = new Color(0.95f, 0.78f, 0.20f);
         static readonly Color SoloBlue = new Color(0.27f, 0.55f, 1f);
@@ -67,12 +77,24 @@ namespace LiveVR.Panels
             public MeshRenderer Bar, MeterBack, Meter;
             public SliderSender Pan, Volume;
             public PanelButton Mute, Solo, Arm, Stop;
-            public float Level, MeterFootZ, X;
+            public float Level, MeterFootZ, X, From;
+        }
+
+        sealed class SendButton
+        {
+            public PanelButton Button;
+            public MeshRenderer Bar, Rim;
         }
 
         Strip[] _strips;
         TextMeshPro _position;
         int _shownOffset = -1, _shownCount = -1;
+
+        readonly SendChoice _choice = new SendChoice();
+        readonly SendButton[] _sends = new SendButton[SendChoice.PerPage], _pagedSends = new SendButton[SendChoice.PerPage];
+        SendButton _volume, _more;
+        TextMeshPro _sendTitle, _noSends;
+        float _switchedAt = -1f, _unknownSince = -1f;
 
         readonly HoverOpen _hover = new HoverOpen();
         Transform _full;       // what shows only while open
@@ -116,8 +138,9 @@ namespace LiveVR.Panels
             AddTrackNav(left, navZ);
             foreach (var n in Nav) all.Add(n.button.Target);
             if (compact) all.Add(BuildPin(navZ).Target);
-            _position = Look.Label(Controls, "Position", new Vector3(left + 4 * NavButtonW + 3 * NavGap + 0.07f, GlassTop, navZ),
-                new Vector2(0.12f, S.Button), S.LabelCap * 0.7f, TextAlignmentOptions.Left, Look.TextDim);
+            BuildSends(left, navZ, all);
+            _position = Look.Label(Controls, "Position", new Vector3(left + PositionX + PositionW / 2f, GlassTop, navZ),
+                new Vector2(PositionW, S.Button), S.LabelCap * 0.7f, TextAlignmentOptions.Left, Look.TextDim);
             Targets = all.ToArray();
             AddPlacement("Mixer");
 
@@ -129,6 +152,110 @@ namespace LiveVR.Panels
             _pinned = compact && PlayerPrefs.GetString(PinKey, "") == "1";
             _open = compact && !_pinned ? 0f : 1f;
             DrawOpen();
+        }
+
+        void BuildSends(float left, float z, List<PokeTarget> all)
+        {
+            _sendTitle = Look.Label(Controls, "Sends title", new Vector3(0, GlassTop, Depth / 2f - TopPad - TitleRow / 2f),
+                new Vector2(0.24f, TitleRow), S.LabelCap * 1.2f, TextAlignmentOptions.Center, Look.Text);
+            _noSends = Look.Label(Controls, "No sends", new Vector3(left + VolumeX + 0.15f, GlassTop, z),
+                new Vector2(0.30f, S.Button), S.LabelCap * 0.8f, TextAlignmentOptions.Left, Look.TextDim);
+
+            _volume = Choice("Volume", left + VolumeX, z, VolumeW, false, all, () => Choose(SendChoice.Volume));
+            _volume.Button.Text.text = "Volume";
+            for (int i = 0; i < SendChoice.PerPage; i++)
+            {
+                int n = i;
+                _sends[i] = Choice($"Send {i}", left + SendsX + i * (SendW + SendGap), z, SendW, true, all, () => Choose(n));
+                _pagedSends[i] = Choice($"Paged send {i}", left + SendsX + i * (SendPagedW + SendGap), z, SendPagedW, true, all,
+                    () => Choose(_choice.First + n));
+            }
+            _more = Choice("More sends", left + SendsX + SendChoice.PerPage * (SendPagedW + SendGap), z, MoreW, false, all, _choice.NextPage);
+            _more.Button.WithIcon(ShapeMesh.Triangle(0.006f, new Vector2(1, 0)));
+        }
+
+        SendButton Choice(string name, float x0, float z, float w, bool bar, List<PokeTarget> all, System.Action press)
+        {
+            var b = PanelButton.Create(Controls, name, new Vector3(x0 + w / 2f, 0, z), new Vector2(w, S.Button),
+                Mathf.Max(ButtonHitMargin, (0.022f - S.Button) / 2f));
+            b.WithLabel(S.LabelCap * 0.8f, new Vector3(0, 0, bar ? 0.0012f : 0f));
+            b.Target.hoverTint = false; // the rim shows it
+            b.Clicked += press;
+            all.Add(b.Target);
+            var s = new SendButton { Button = b, Rim = Look.Shape(b.Target.Face, "Hover rim", ShapeMesh.Frame(w, S.Button, 0.0008f), Look.Cyan, 0.0006f) };
+            if (!bar) return s;
+            s.Bar = Look.Shape(b.Target.Face, "Color", ShapeMesh.Box(w - 0.006f, 0.0016f), Look.Outline);
+            s.Bar.transform.localPosition += new Vector3(0, 0, -S.Button / 2f + 0.0026f);
+            return s;
+        }
+
+        void Choose(int send)
+        {
+            if (send != _choice.Selected && _choice.Choose(send)) Switched();
+        }
+
+        /// <summary>The faders stand for something else now: a drag in progress must not carry over.</summary>
+        void Switched()
+        {
+            _switchedAt = Time.unscaledTime;
+            foreach (var s in _strips)
+            {
+                s.From = s.Volume.Slider.Value;
+                s.Volume.Cancel();
+                if (!s.Master) continue;
+                s.Pan?.Cancel();
+                s.Level = 0f;
+            }
+        }
+
+        void UpdateSends(bool connected, float dim)
+        {
+            if (live.ReturnCount != _choice.Count && _choice.SetCount(live.ReturnCount)) Switched();
+            int count = _choice.Count;
+            if (count >= 0 || !connected) _unknownSince = -1f;
+            else if (_unknownSince < 0f) _unknownSince = Time.unscaledTime;
+            bool old = _unknownSince >= 0f && Time.unscaledTime - _unknownSince > AskForScriptAfter;
+            SetText(_noSends, count == 0 ? "No return tracks in this set, so no sends" : old ? "Sends need the new LiveVR script in Live" : "");
+            _noSends.color = Look.TextDim * dim;
+
+            Paint(_volume, count > 0, connected, _choice.Selected == SendChoice.Volume, dim);
+            for (int i = 0; i < SendChoice.PerPage; i++)
+            {
+                PaintSend(_sends[i], i, !_choice.Paged && i < count, connected, dim);
+                PaintSend(_pagedSends[i], _choice.First + i, _choice.Paged && _choice.First + i < count, connected, dim);
+            }
+            Paint(_more, _choice.Paged, connected, false, dim);
+
+            if (_choice.OnSend)
+            {
+                var r = live.Returns[_choice.Selected];
+                SetText(_sendTitle, "Sends to " + SendChoice.FullName(r.Name, _choice.Selected));
+                _sendTitle.color = Color.Lerp(LiveClient.ToColor(r.Rgb), Color.white, 0.25f) * dim;
+            }
+            else SetText(_sendTitle, "");
+        }
+
+        void PaintSend(SendButton b, int send, bool show, bool connected, float dim)
+        {
+            Paint(b, show, connected, _choice.Selected == send, dim);
+            if (!show) return;
+            var r = live.Returns[send];
+            SetText(b.Button.Text, $"<b>{SendChoice.Letter(send)}</b>  {SendChoice.ShortName(r.Name, send)}");
+            Look.SetColor(b.Bar, LiveClient.ToColor(r.Rgb) * dim);
+        }
+
+        static void Paint(SendButton b, bool show, bool connected, bool on, float dim)
+        {
+            if (b.Button.gameObject.activeSelf != show) b.Button.gameObject.SetActive(show);
+            if (!show) return;
+            var target = b.Button.Target;
+            target.interactable = connected;
+            target.baseColor = (on ? Look.Cyan : Look.ButtonBody) * dim;
+            target.lit = on ? 0.7f : 0f;
+            Color ink = (on ? Look.TextOn(Look.Cyan) : Look.Text) * dim;
+            b.Button.Text.color = ink;
+            b.Button.SetIconColor(ink);
+            b.Rim.enabled = target.IsHovered || target.IsPressed;
         }
 
         PanelButton BuildPin(float z)
@@ -181,7 +308,11 @@ namespace LiveVR.Panels
             z -= TextRow;
             var fader = Slider(transform, id + " fader", x + FaderX, z - FaderLength / 2f, new Vector2(FaderWidth, FaderLength));
             fader.detent = ZeroDb;
-            s.Volume = new SliderSender(fader, () => TrackOf(s), (track, v) => live.SetVolume(track, v));
+            s.Volume = new SliderSender(fader, () => TrackOf(s), (track, v) =>
+            {
+                if (_choice.OnSend && !s.Master) live.SetSend(track, _choice.Selected, v);
+                else live.SetVolume(track, v);
+            });
             s.MeterBack = Flat(id + " meter back", x + MeterX, z - FaderLength / 2f, ShapeMesh.Box(MeterWidth, FaderLength), 0.0006f);
             Look.SetColor(s.MeterBack, new Color(0.05f, 0.05f, 0.06f));
             s.Meter = Flat(id + " meter", x + MeterX, z, ShapeMesh.Box(MeterWidth, 1f), 0.0010f);
@@ -190,15 +321,15 @@ namespace LiveVR.Panels
             _compactNear = z - FaderLength - BottomPad;
             z -= FaderLength + RowGap;
 
-            if (master) return s;
             float x0 = x - ButtonPitch / 2f, x1 = x + ButtonPitch / 2f;
             float z0 = z - S.Button / 2f, z1 = z0 - ButtonPitch;
             s.Mute = Button(id + " mute", x0, z0, all).WithLabel(S.LabelCap);
             s.Mute.Text.text = "M";
-            s.Mute.Clicked += () => live.SetMute(TrackOf(s), !live.Mixer[slot].Mute);
+            s.Mute.Clicked += () => live.SetMute(TrackOf(s), !MixOf(s).Mute);
             s.Solo = Button(id + " solo", x1, z0, all).WithLabel(S.LabelCap);
             s.Solo.Text.text = "S";
-            s.Solo.Clicked += () => live.SetSolo(TrackOf(s), !live.Mixer[slot].Solo);
+            s.Solo.Clicked += () => live.SetSolo(TrackOf(s), !MixOf(s).Solo);
+            if (master) return s; // it has mute and solo while it stands for a return track
             s.Arm = Button(id + " arm", x0, z1, all).WithIcon(ShapeMesh.Disc(0.0035f));
             s.Arm.Clicked += () => live.SetArm(TrackOf(s), live.Tracks[slot].Arm != 1);
             s.Stop = Button(id + " stop", x1, z1, all).WithIcon(ShapeMesh.Box(0.0055f, 0.0055f));
@@ -231,7 +362,10 @@ namespace LiveVR.Panels
             return b;
         }
 
-        int TrackOf(Strip s) => s.Master ? LiveClient.Master : live.TrackOffset + s.Slot;
+        /// <summary>The last strip is a return track while the faders set its send.</summary>
+        bool IsReturn(Strip s) => s.Master && _choice.OnSend;
+        int TrackOf(Strip s) => IsReturn(s) ? LiveClient.Return(_choice.Selected) : s.Master ? LiveClient.Master : live.TrackOffset + s.Slot;
+        LiveClient.MixerInfo MixOf(Strip s) => IsReturn(s) ? live.Returns[_choice.Selected].Mix : live.Mixer[s.Slot];
 
         void Update()
         {
@@ -241,6 +375,7 @@ namespace LiveVR.Panels
             float dim = UpdateChrome(connected);
             UpdateNav(connected, dim);
             UpdatePin(dim);
+            UpdateSends(connected, dim);
 
             // The strips now stand for other tracks: a drag in progress must not carry over.
             if (live.TrackOffset != _shownOffset || live.TrackCount != _shownCount)
@@ -260,24 +395,26 @@ namespace LiveVR.Panels
             foreach (var s in _strips) UpdateStrip(s, connected, still, dim);
 
             int last = Mathf.Min(live.TrackOffset + live.width, live.TrackCount);
-            SetText(_position, live.TrackCount > 0 ? $"Tracks {live.TrackOffset + 1}-{last} of {live.TrackCount}" : "");
+            SetText(_position, live.TrackCount > 0 ? $"{live.TrackOffset + 1}-{last} of {live.TrackCount}" : "");
         }
 
         void UpdateOpen()
         {
             if (!compact) return;
             float now = Time.unscaledTime;
-            bool held = false;
+            bool held = false, elsewhere = false;
             foreach (var s in _strips) held |= s.Volume.Slider.IsHeld || (s.Pan != null && s.Pan.Slider.IsHeld);
             foreach (var tip in Fingertips.Current)
             {
+                elsewhere |= _cover.IsAtDimmed(tip.Position, HoverOpen.OpenHeight);
                 if (Fingertips.IsCapturedByOther(tip.Id, this)) continue; // working a control: ours counts as held
                 Feed(now, tip.Id, tip.Position);
             }
             // No hands in the Editor: the mouse stands in for a finger just above the panel.
             if (Application.isEditor && !hands.HasHands && EditorPointer.TryPoint(transform, out var mouse))
                 Feed(now, -1, mouse + transform.up * 0.03f);
-            _hover.Step(now, held, _pinned, frozen: !Still);
+            _hover.Step(now, held, _pinned, frozen: !Still, linger: _choice.OnSend, elsewhere: elsewhere);
+            if (!_hover.Open && !_pinned) Choose(SendChoice.Volume);
             Focused = _hover.Near;
 
             _open = Mathf.Clamp01(_open + (_hover.Open || _pinned ? 1f : -1f) * Time.unscaledDeltaTime / OpenSeconds);
@@ -328,27 +465,38 @@ namespace LiveVR.Panels
             base.OnDisable();
             _cover?.Clear();
             _hover.Close();
+            if (compact && !_pinned && _strips != null) Choose(SendChoice.Volume);
             if (compact && !_pinned && _strips != null) _open = 0f;
         }
 
         void UpdateStrip(Strip s, bool connected, bool still, float dim)
         {
-            var mix = live.Mixer[s.Slot];
+            var mix = MixOf(s);
+            bool send = _choice.OnSend && !s.Master;
             var track = s.Master ? default : live.Tracks[s.Slot];
             bool exists = s.Master || track.Exists;
             bool fader = exists && mix.HasFader;
+            bool level = send ? exists && _choice.Selected < live.SendCounts[s.Slot] : fader;
             bool silent = mix.Mute || mix.MutedBySolo;
-            Color color = s.Master ? Look.Edge : LiveClient.ToColor(track.Rgb);
+            Color chosen = _choice.OnSend ? LiveClient.ToColor(live.Returns[_choice.Selected].Rgb) : Look.Edge;
+            Color color = s.Master ? chosen : LiveClient.ToColor(track.Rgb);
 
-            SetText(s.Name, s.Master ? "Master" : track.Name);
+            SetText(s.Name, IsReturn(s) ? SendChoice.FullName(live.Returns[_choice.Selected].Name, _choice.Selected) : s.Master ? "Master" : track.Name);
             s.Name.color = (exists ? Color.Lerp(color, Color.white, 0.25f) : Look.TextDim) * dim;
             s.Bar.enabled = exists;
             Look.SetColor(s.Bar, color * dim);
 
             Color column = color * (silent ? 0.35f : 1f); // a silent track's column goes dark
-            UpdateSlider(s.Volume, fader, still, mix.Volume, column, dim);
-            SetText(s.VolumeText, fader ? mix.VolumeText : exists && connected ? "No audio" : "");
-            s.VolumeText.color = (fader ? Look.Text : Look.TextDim) * dim;
+            var sent = send ? live.Sends[s.Slot, _choice.Selected] : default;
+            // The caps glide to what the faders now set. Meanwhile none can be taken hold of, as it isn't there yet.
+            float t = _switchedAt < 0f ? 1f : Mathf.Clamp01((Time.unscaledTime - _switchedAt) / SwitchSeconds);
+            var slider = s.Volume.Slider;
+            slider.capText = send ? SendChoice.Letter(_choice.Selected) : "";
+            slider.detent = send ? float.NaN : ZeroDb; // a send ends at 0 dB
+            UpdateSlider(s.Volume, level, still && t >= 1f, Mathf.Lerp(s.From, send ? sent.Level : mix.Volume, t),
+                send ? chosen * (silent ? 0.35f : 1f) : column, dim);
+            SetText(s.VolumeText, level ? (send ? sent.Text : mix.VolumeText) : exists && connected && !fader ? "No audio" : "");
+            s.VolumeText.color = (level ? Look.Text : Look.TextDim) * dim;
             if (s.Pan != null)
             {
                 UpdateSlider(s.Pan, fader, still, mix.Pan, column, dim);
@@ -357,9 +505,10 @@ namespace LiveVR.Panels
             }
             UpdateMeter(s, fader && connected, dim);
 
+            bool buttons = exists && (!s.Master || _choice.OnSend); // the master has no mute or solo
+            Toggle(s.Mute, connected, buttons, mix.Mute, MuteYellow, dim);
+            Toggle(s.Solo, connected, buttons, mix.Solo, SoloBlue, dim);
             if (s.Master) return;
-            Toggle(s.Mute, connected, exists, mix.Mute, MuteYellow, dim);
-            Toggle(s.Solo, connected, exists, mix.Solo, SoloBlue, dim);
             Toggle(s.Arm, connected, exists && track.Arm >= 0, track.Arm == 1, Look.Record, dim);
             Toggle(s.Stop, connected, exists, track.Stop == LiveClient.TrackStop.Playing, color * 0.55f, dim);
         }
@@ -379,7 +528,7 @@ namespace LiveVR.Panels
 
         void UpdateMeter(Strip s, bool on, float dim)
         {
-            float target = on ? Mathf.Clamp01(live.Meters[s.Slot]) : 0f;
+            float target = on ? Mathf.Clamp01(IsReturn(s) ? live.Returns[_choice.Selected].Level : live.Meters[s.Slot]) : 0f;
             // Live reports about ten times a second: jump up at once, fall smoothly in between.
             s.Level = Mathf.Max(target, s.Level - MeterFallPerSecond * Time.unscaledDeltaTime);
             float length = s.Level * FaderLength;

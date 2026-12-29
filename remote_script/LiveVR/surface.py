@@ -31,7 +31,9 @@ Messages in (UDP 9010):
   /livevr/mixer/solo    i track i on                   follows Live's Exclusive Solo setting
   /livevr/mixer/arm     i track i on                   follows Live's Exclusive Arm setting
       track counts from the first track in the set, not from the window, so a drag can't
-      land on another track when the window moves. -1 is the master (volume and pan only).
+      land on another track when the window moves. -1 is the master (volume and pan only), -2 the
+      first return track, -3 the second and so on (all but arm).
+  /livevr/mixer/send    i track i send f value         0..1, 1 is 0 dB; send 0 goes to the first return track
   /livevr/macro/set     i rack_id i macro f value      0..1; ignored unless rack_id is the rack shown now
   /livevr/rack/move     i step                         select the next (1) or previous (-1) rack in the set
   /livevr/device/show    i on                          the device panel is up; until then nothing is sent for it
@@ -83,6 +85,11 @@ Messages out (to the headset, default UDP 9011):
   /livevr/mixer i slot f volume s text f pan s text i mute i solo i muted_by_solo
       slot is the column, or the ring width for the master; volume -1: the track has no fader
   /livevr/meters f level ...                          one per column, then the master; -1: no meter
+  /livevr/returns i count                             how many return tracks the set has
+  /livevr/return i index s name i rgb f volume s text f pan s text i mute i solo i muted_by_solo
+  /livevr/sends i slot (f value s text) ...           one pair per return track; none: a track without audio
+      returns and sends are sent again every second
+  /livevr/returns/meters f level ...
   /livevr/rack  i rack_id i macros s track s rack i rgb i on     macros 0: no rack to show
   /livevr/macro i rack_id i macro f value s text s name i enabled i mapped
       value 0..1; rack and macros are sent again every second
@@ -125,12 +132,13 @@ from .edits import DONE, REFUSED, Edits
 from .pairing import is_paired
 from .pads import PadsMirror
 from .sequencer import SequencerMirror
-from .state import SetMirror, rack_beside, rack_macros
+from .state import SetMirror, rack_beside, rack_macros, send_levels
 
 LISTEN_PORT = 9010
 DEFAULT_REPLY_PORT = 9011
 MACRO_REFRESH_TICKS = 10  # about a second
 TRANSPORT_REFRESH_TICKS = 10
+SENDS_REFRESH_TICKS = 10
 MIN_TEMPO, MAX_TEMPO = 20.0, 999.0  # Live's own limits
 QUANTIZATIONS = 14
 PADS_EVERY_TICKS = 3      # a Drum Rack has 128 pads to look through
@@ -165,6 +173,8 @@ class LiveVRSurface(ControlSurface):
         self._workspace = "perform"
         self._highlight = None
         self._mixer_error = None
+        self._sends_error = None
+        self._sends_ticks = 0
         self._macro_error = None
         self._macro_ticks = 0
         self._transport_error = None
@@ -252,6 +262,7 @@ class LiveVRSurface(ControlSurface):
             self._send(address, args)
         self._push_transport(song)
         self._push_mixer(song)
+        self._push_sends(song)
         self._push_macros(song)
         self._push_device(song)
         self._push_pads(song)
@@ -283,6 +294,20 @@ class LiveVRSurface(ControlSurface):
             if str(exc) != self._mixer_error:  # log it once, not ten times a second
                 self._mixer_error = str(exc)
                 logger.exception("Could not read the mixer")
+
+    def _push_sends(self, song):
+        # Guarded apart from the mixer, so the volume faders keep working if this fails.
+        self._sends_ticks += 1
+        try:
+            for address, args in self._mirror.sends(song, self._sends_ticks % SENDS_REFRESH_TICKS == 0):
+                self._send(address, args)
+            levels = self._mirror.return_meters(song)
+            if levels is not None:
+                self._send("/livevr/returns/meters", levels)
+        except Exception as exc:
+            if str(exc) != self._sends_error:
+                self._sends_error = str(exc)
+                logger.exception("Could not read the sends")
 
     def _push_macros(self, song):
         # Guarded like the mixer, so a device Live can't describe doesn't stop the rest.
@@ -436,7 +461,7 @@ class LiveVRSurface(ControlSurface):
         elif address == "/livevr/ring/move":
             self._mirror.move(int(args[0]), int(args[1]), len(song.visible_tracks), len(song.scenes))
         elif address.startswith("/livevr/mixer/") and len(args) >= 2:
-            self._handle_mixer(song, address[len("/livevr/mixer/"):], int(args[0]), args[1])
+            self._handle_mixer(song, address[len("/livevr/mixer/"):], int(args[0]), *args[1:3])
         elif address == "/livevr/macro/set" and len(args) >= 3:
             self._set_macro(int(args[0]), int(args[1]), float(args[2]))
         elif address == "/livevr/rack/move" and args:
@@ -489,21 +514,22 @@ class LiveVRSurface(ControlSurface):
                 # Live's own enum type, because its Python API may refuse a plain number.
                 song.clip_trigger_quantization = type(song.clip_trigger_quantization)(value)
 
-    def _handle_mixer(self, song, what, index, value):
-        master = index == -1
-        tracks = song.visible_tracks
-        if not master and not 0 <= index < len(tracks):
+    def _handle_mixer(self, song, what, index, value, level=None):
+        master, returned = index == -1, index <= -2
+        tracks = song.return_tracks if returned else song.visible_tracks
+        place = -2 - index if returned else index
+        if not master and not 0 <= place < len(tracks):
             return
-        track = song.master_track if master else tracks[index]
-        if what in ("volume", "pan"):
+        track = song.master_track if master else tracks[place]
+        if what == "send":
+            sends = [] if master or returned else send_levels(track)
+            if level is not None and 0 <= int(value) < len(sends):
+                self._set_level(sends[int(value)], float(level))
+        elif what in ("volume", "pan"):
             if not master and not getattr(track, "has_audio_output", True):
                 return
             mixer = track.mixer_device
-            param = mixer.volume if what == "volume" else mixer.panning
-            value = float(value)
-            # Live refuses changes to a parameter that a macro controls; NaN fails both comparisons.
-            if getattr(param, "is_enabled", True) and param.min - 1 < value < param.max + 1:
-                param.value = max(param.min, min(param.max, value))
+            self._set_level(mixer.volume if what == "volume" else mixer.panning, float(value))
         elif master:
             return
         elif what == "mute":
@@ -516,6 +542,12 @@ class LiveVRSurface(ControlSurface):
             track.solo = bool(value)
         elif what == "arm":
             self._set_arm(song, track, bool(value))
+
+    @staticmethod
+    def _set_level(param, value):
+        # Live refuses changes to a parameter that a macro controls; NaN fails both comparisons.
+        if getattr(param, "is_enabled", True) and param.min - 1 < value < param.max + 1:
+            param.value = max(param.min, min(param.max, value))
 
     @staticmethod
     def _set_arm(song, track, on):
