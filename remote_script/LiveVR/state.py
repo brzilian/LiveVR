@@ -111,6 +111,16 @@ def meter_level(track):
         return -1.0
 
 
+MAX_RETURNS = 12  # Live's own limit
+
+
+def send_levels(track):
+    """The track's sends, one Live parameter per return track; none for a track without audio."""
+    if not getattr(track, "has_audio_output", True):
+        return []
+    return list(getattr(track.mixer_device, "sends", ()))[:MAX_RETURNS]
+
+
 MAX_MACROS = 16
 
 
@@ -334,6 +344,37 @@ class SetMirror:
         levels = tuple(-1.0 if track is None else meter_level(track)
                        for _, track, _ in self._strips(song))
         return list(levels) if self._changed("meters", levels) else None
+
+    def sends(self, song, refresh=False):
+        """Yield /livevr/returns, /livevr/return and /livevr/sends for what changed.
+
+        `refresh` sends all of it again: a lost packet would leave a send fader in the wrong place.
+        """
+        if refresh:
+            for key in [k for k in self._sent if k == "returns" or k[0] in ("return", "sends")]:
+                del self._sent[key]
+        returns = list(getattr(song, "return_tracks", ()))[:MAX_RETURNS]
+        if self._changed("returns", len(returns)):
+            yield "/livevr/returns", [len(returns)]
+        for i in range(MAX_RETURNS):
+            if i >= len(returns):
+                self._sent.pop(("return", i), None)  # send it again if a return comes back here
+                continue
+            info = (str(returns[i].name), int(returns[i].color)) + mixer_strip(returns[i])
+            if self._changed(("return", i), info):
+                yield "/livevr/return", [i] + list(info)
+        for slot, track, master in self._strips(song):
+            if master or track is None:
+                self._sent.pop(("sends", slot), None)
+                continue
+            params = send_levels(track)
+            if self._changed(("sends", slot), tuple(float(p.value) for p in params)):
+                yield "/livevr/sends", [slot] + [x for p in params for x in _param(p)]
+
+    def return_meters(self, song):
+        """The return tracks' meters, or None if unchanged."""
+        levels = tuple(meter_level(t) for t in list(getattr(song, "return_tracks", ()))[:MAX_RETURNS])
+        return list(levels) if self._changed("return_meters", levels) and levels else None
 
     def macros(self, song, refresh=False):
         """Yield /livevr/rack and /livevr/macro for what changed on the shown rack.

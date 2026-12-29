@@ -13,6 +13,9 @@ namespace LiveVR.Interaction
     ///  - It closes <see cref="CloseAfter"/> after the last fingertip has left the open panel. The
     ///    open panel is larger than the compact one and a little margin counts too, so a hand at
     ///    the limit can't make it flicker.
+    ///  - It can be told to linger, to leave time to pull back and listen. It then closes
+    ///    <see cref="LingerAfter"/> after the hand has left, or <see cref="CloseAfter"/> after a hand
+    ///    has settled on a panel that it covers.
     ///  - It never closes while a control is held or the panel is pinned.
     ///
     /// Positions are the panel's own: x to the right, z away from the user, heights above the
@@ -20,7 +23,7 @@ namespace LiveVR.Interaction
     /// </summary>
     public sealed class HoverOpen
     {
-        public const float OpenAfter = 0.15f, CloseAfter = 0.8f;
+        public const float OpenAfter = 0.15f, CloseAfter = 0.8f, LingerAfter = 10f;
         public const float PassSpeed = 0.30f;
         /// <summary>How far above the panel a fingertip counts, to open it and to keep it open.</summary>
         public const float OpenHeight = 0.10f, KeepHeight = 0.12f;
@@ -45,7 +48,7 @@ namespace LiveVR.Interaction
 
         readonly Dictionary<int, Finger> _fingers = new Dictionary<int, Finger>();
         bool _calm, _ready, _present;
-        float _leftAt = -1f;
+        float _leftAt = -1f, _elsewhereAt = -1f;
 
         /// <summary>Feed every tracked, free fingertip, then call <see cref="Step"/> once.</summary>
         public void Tip(float now, int id, float x, float z, float height)
@@ -76,11 +79,15 @@ namespace LiveVR.Interaction
         /// <param name="held">A control on the panel is held: opens it at once and keeps it open.</param>
         /// <param name="pinned">Keeps it open.</param>
         /// <param name="frozen">The panel is being carried or is hiding: stays as it is.</param>
-        public void Step(float now, bool held, bool pinned, bool frozen)
+        /// <param name="linger">Wait <see cref="LingerAfter"/> before closing.</param>
+        /// <param name="elsewhere">A hand is at a panel that the open one covers.</param>
+        public void Step(float now, bool held, bool pinned, bool frozen, bool linger = false, bool elsewhere = false)
         {
             bool ready = _ready, present = _present || held;
             Near = _calm || held;
             _calm = _ready = _present = false;
+            if (!elsewhere || present || frozen || !Open) _elsewhereAt = -1f;
+            else if (_elsewhereAt < 0f) _elsewhereAt = now;
             if (frozen)
             {
                 _leftAt = -1f;
@@ -94,10 +101,10 @@ namespace LiveVR.Interaction
             }
             if (present || pinned) _leftAt = -1f;
             else if (_leftAt < 0f) _leftAt = now;
-            else if (now - _leftAt >= CloseAfter)
+            else if (now - _leftAt >= (linger ? LingerAfter : CloseAfter) || (_elsewhereAt >= 0f && now - _elsewhereAt >= CloseAfter))
             {
                 Open = false;
-                _leftAt = -1f;
+                _leftAt = _elsewhereAt = -1f;
             }
             Near |= present;
         }
@@ -106,7 +113,7 @@ namespace LiveVR.Interaction
         public void Close()
         {
             Open = Near = _calm = _ready = _present = false;
-            _leftAt = -1f;
+            _leftAt = _elsewhereAt = -1f;
             _fingers.Clear();
         }
     }

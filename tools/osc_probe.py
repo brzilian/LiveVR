@@ -90,14 +90,19 @@ def main() -> None:
         elif address == "/livevr/clip/progress":
             if args.progress:
                 print(f"progress col {a[0]} row {a[1]}: {a[2]:.2f} of {a[3]:g} beats")
-        elif address == "/livevr/meters":
+        elif address in ("/livevr/meters", "/livevr/returns/meters"):
             if args.meters:
-                print("meters", " ".join("  - " if v < 0 else f"{v:.2f}" for v in a))
+                print(address[len("/livevr/"):], " ".join("  - " if v < 0 else f"{v:.2f}" for v in a))
         elif address == "/livevr/position":
             if args.progress:
                 print("position", ".".join(str(v) for v in a))
         elif address in ("/livevr/rack", "/livevr/macro", "/livevr/tempo", "/livevr/playing", "/livevr/transport"):
             key = (address, a[1] if address == "/livevr/macro" else 0)
+            if shown.get(key) != a:
+                shown[key] = a
+                print(address, a)
+        elif address in ("/livevr/returns", "/livevr/return", "/livevr/sends"):
+            key = (address, 0 if address == "/livevr/returns" else a[0])
             if shown.get(key) != a:
                 shown[key] = a
                 print(address, a)

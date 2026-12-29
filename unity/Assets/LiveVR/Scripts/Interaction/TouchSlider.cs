@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using LiveVR.Input;
 using LiveVR.UI;
+using TMPro;
 using UnityEngine;
 
 namespace LiveVR.Interaction
@@ -40,6 +41,8 @@ namespace LiveVR.Interaction
         [HideInInspector] public bool covered; // another panel has opened over it: ignores touches
         public Color color = Color.white;
         public float dim = 1f;
+        /// <summary>Written on the cap, e.g. the letter of the send that the fader sets. Empty: a plain cap.</summary>
+        [System.NonSerialized] public string capText = "";
 
         public event Action Grabbed;
         public event Action<float> Changed;
@@ -52,7 +55,7 @@ namespace LiveVR.Interaction
         public bool Dragged { get; private set; }
 
         protected const float Thickness = 0.012f, Lift = 0.004f;
-        const float CapLength = 0.009f, GrooveWidth = 0.010f, End = 0.005f;
+        const float CapLength = 0.009f, GrooveWidth = 0.010f, End = 0.005f, CapTextHeight = 0.0055f;
         // Live's report trails the finger by a tick and a round trip. Ignore it that long after letting go.
         const float SettleSeconds = 0.4f;
 
@@ -64,6 +67,7 @@ namespace LiveVR.Interaction
         Transform _cap, _fillTransform;
         MeshRenderer _groove, _fill, _tick, _outline;
         Renderer _capRenderer, _body;
+        TextMeshPro _capLabel;
 
         float Range => max - min;
         float Length => (horizontal ? size.x : size.y) - 2f * End - CapLength;
@@ -263,7 +267,17 @@ namespace LiveVR.Interaction
             _fillTransform.localPosition = Axis((at + from) / 2f) + new Vector3(0, -Lift + 0.0007f, 0);
             _fillTransform.localScale = horizontal ? new Vector3(length, 1f, GrooveWidth * 0.6f) : new Vector3(GrooveWidth, 1f, length);
 
+            if (_capLabel == null && !string.IsNullOrEmpty(capText))
+                _capLabel = Look.Label(transform, "Cap text", Vector3.zero, new Vector2(size.x, CapLength), CapTextHeight,
+                    TextAlignmentOptions.Center, Look.TextOn(Look.Cyan));
+            if (_capLabel != null)
+            {
+                if (_capLabel.text != capText) _capLabel.text = capText;
+                _capLabel.transform.localPosition = Axis(at) + new Vector3(0, 0.0006f, 0);
+            }
+
             _outline.enabled = interactable && (IsHovered || IsHeld);
+            if (_tick != null) _tick.enabled = !float.IsNaN(detent);
             Look.SetColor(_body, Look.ButtonBody * 0.8f * dim);
             Look.SetColor(_groove, new Color(0.05f, 0.05f, 0.06f));
             Look.SetColor(_fill, Color.Lerp(color, Color.white, IsHeld ? 0.2f : 0f) * dim);

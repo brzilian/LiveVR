@@ -13,5 +13,6 @@
   <ItemGroup>
     <Compile Include="Program.cs" />
     <Compile Include="../../unity/Assets/LiveVR/Scripts/Interaction/HoverOpen.cs" />
+    <Compile Include="../../unity/Assets/LiveVR/Scripts/Interaction/SendChoice.cs" />
   </ItemGroup>
 </Project>

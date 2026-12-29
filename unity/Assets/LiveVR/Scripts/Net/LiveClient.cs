@@ -54,6 +54,21 @@ namespace LiveVR.Net
             public bool HasFader => Volume >= 0f;
         }
 
+        /// <summary>How much of a track goes to one return track.</summary>
+        public struct SendInfo
+        {
+            public float Level;         // 0..1, 1 = 0 dB
+            public string Text;         // e.g. "-12.0 dB"
+        }
+
+        public struct ReturnInfo
+        {
+            public string Name;         // Live's own, e.g. "A-Reverb"
+            public int Rgb;
+            public MixerInfo Mix;
+            public float Level;         // the output meter 0..1; -1: none
+        }
+
         /// <summary>The rack whose macros the script reports: the one selected in Live.</summary>
         public struct RackInfo
         {
@@ -134,6 +149,17 @@ namespace LiveVR.Net
         public float[] Meters { get; private set; }
         /// <summary>Track index for mixer commands to the master.</summary>
         public const int Master = -1;
+        /// <summary>Track index for mixer commands to a return track, counted from 0.</summary>
+        public static int Return(int index) => -2 - index;
+
+        public const int MaxReturns = 12;
+        /// <summary>-1: not reported. If it stays so, the script in Live is older than the sends.</summary>
+        public int ReturnCount { get; private set; } = -1;
+        public ReturnInfo[] Returns { get; } = new ReturnInfo[MaxReturns];
+        /// <summary>By column, then by send.</summary>
+        public SendInfo[,] Sends { get; private set; }
+        /// <summary>How many sends the track in each column has: one per return track, or none without audio.</summary>
+        public int[] SendCounts { get; private set; }
 
         public enum ClipRecord { Idle = 0, Recording = 1, Starting = 2 }
 
@@ -249,6 +275,8 @@ namespace LiveVR.Net
             Clips = new ClipInfo[width, height];
             Mixer = new MixerInfo[width + 1];
             Meters = new float[width + 1];
+            Sends = new SendInfo[width, MaxReturns];
+            SendCounts = new int[width];
             for (int i = 0; i <= width; i++)
             {
                 Mixer[i] = new MixerInfo { Volume = -1f, VolumeText = "", PanText = "" };
@@ -292,6 +320,8 @@ namespace LiveVR.Net
         // column, so a drag can't land on another track if the window moves meanwhile.
         public void SetVolume(int track, float value) => Send("/livevr/mixer/volume", track, value);
         public void SetPan(int track, float value) => Send("/livevr/mixer/pan", track, value);
+        /// <summary>How much of a track goes to a return track, 0..1.</summary>
+        public void SetSend(int track, int send, float value) => Send("/livevr/mixer/send", track, send, value);
         public void SetMute(int track, bool on) => Send("/livevr/mixer/mute", track, on ? 1 : 0);
         public void SetSolo(int track, bool on) => Send("/livevr/mixer/solo", track, on ? 1 : 0);
         public void SetArm(int track, bool on) => Send("/livevr/mixer/arm", track, on ? 1 : 0);
@@ -540,6 +570,17 @@ namespace LiveVR.Net
 
         void SayHello() => Send("/livevr/hello", replyPort, width, height, bridge.Mac?.Key ?? "");
 
+        static MixerInfo ReadStrip(List<object> a, int at) => new MixerInfo
+        {
+            Volume = Osc.Float(a, at, -1f),
+            VolumeText = Osc.Str(a, at + 1),
+            Pan = Osc.Float(a, at + 2),
+            PanText = Osc.Str(a, at + 3),
+            Mute = Osc.Int(a, at + 4) != 0,
+            Solo = Osc.Int(a, at + 5) != 0,
+            MutedBySolo = Osc.Int(a, at + 6) != 0,
+        };
+
         void Handle(string address, List<object> a, long receivedMicros)
         {
             const string device = "/livevr/device/";
@@ -614,16 +655,31 @@ namespace LiveVR.Net
                 {
                     int i = Osc.Int(a, 0);
                     if (i < 0 || i > width) break;
-                    Mixer[i] = new MixerInfo
-                    {
-                        Volume = Osc.Float(a, 1, -1f),
-                        VolumeText = Osc.Str(a, 2),
-                        Pan = Osc.Float(a, 3),
-                        PanText = Osc.Str(a, 4),
-                        Mute = Osc.Int(a, 5) != 0,
-                        Solo = Osc.Int(a, 6) != 0,
-                        MutedBySolo = Osc.Int(a, 7) != 0,
-                    };
+                    Mixer[i] = ReadStrip(a, 1);
+                    break;
+                }
+                case "/livevr/returns":
+                    ReturnCount = Mathf.Clamp(Osc.Int(a, 0), 0, MaxReturns);
+                    break;
+                case "/livevr/return":
+                {
+                    int i = Osc.Int(a, 0);
+                    if (i < 0 || i >= MaxReturns) break;
+                    Returns[i].Name = Osc.Str(a, 1);
+                    Returns[i].Rgb = Osc.Int(a, 2, -1);
+                    Returns[i].Mix = ReadStrip(a, 3);
+                    break;
+                }
+                case "/livevr/returns/meters":
+                    for (int i = 0; i < MaxReturns; i++) Returns[i].Level = Osc.Float(a, i, -1f);
+                    break;
+                case "/livevr/sends":
+                {
+                    int c = Osc.Int(a, 0);
+                    if (c < 0 || c >= width) break;
+                    SendCounts[c] = Mathf.Min((a.Count - 1) / 2, MaxReturns);
+                    for (int i = 0; i < SendCounts[c]; i++)
+                        Sends[c, i] = new SendInfo { Level = Osc.Float(a, 1 + 2 * i), Text = Osc.Str(a, 2 + 2 * i) };
                     break;
                 }
                 case "/livevr/meters":

@@ -75,6 +75,13 @@ namespace LiveVR.Panels
             _dimmed.Clear();
         }
 
+        /// <summary>Whether a point is at one of the panels it dims, i.e. someone wants to use that one.</summary>
+        public bool IsAtDimmed(Vector3 point, float within)
+        {
+            foreach (var p in _dimmed) if (p != null && p.DistanceTo(point) <= within) return true;
+            return false;
+        }
+
         void Cover(GlassPanel other, bool dim)
         {
             if (other.Placement != null && other.Placement.IsGrabbed) return; // in the hand: keep it in sight
