@@ -179,7 +179,7 @@ namespace LiveVR.Panels
             c.Sender = new SliderSender(c.Dial, () => live.Device.Id, (device, v) => live.Device.Turn(device, c.Param, v));
             c.Dial.Released += () =>
             {
-                if (!c.Taps.Release(Time.unscaledTime, c.Dial.Dragged) || !c.Dial.interactable) return;
+                if (!c.Taps.Release(Time.unscaledTime, c.Dial.Tapped) || !c.Dial.interactable) return;
                 c.Sender.Cancel(); // so that the dial follows Live again at once
                 live.Device.ToDefault(c.Param);
                 ClickSound.Play();

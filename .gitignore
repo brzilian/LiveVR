@@ -31,3 +31,5 @@ tools/connection-check/bin/
 tools/connection-check/obj/
 tools/edit-check/bin/
 tools/edit-check/obj/
+tools/device-check/bin/
+tools/device-check/obj/

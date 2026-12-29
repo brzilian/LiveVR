@@ -29,6 +29,7 @@ namespace LiveVR.Interaction
         Transform _pivot;
         float _drawn = -1f;
 
+        protected override bool Tappable => true;
         float Radius => size.x / 2f;
 
         protected override void Build()

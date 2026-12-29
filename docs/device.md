@@ -22,7 +22,7 @@ Every control of the device selected in Live, eight at a time. In Produce it tak
 | Track arrows | Select the previous or next track, in Live too, going round at the ends. Return tracks and the master are included. |
 | Devices | The track's devices, up to five; with more, arrows move the row. Pressing one selects it in Live, and selecting one in Live shows it here. |
 | Racks | Press a rack to see its macros. Press it **again** to go inside: the arrows then go through its chains, or a Drum Rack's drums. The first button goes back to the rack. |
-| Dial | A range. **Press down with one finger and drag up or down**, as on the macros panel. **Two quick taps** put it back to its default. |
+| Dial | A range. **Press down with one finger and drag up or down**, as on the macros panel. **Two quick taps** put it back to its default. A tap doesn't move the value: a slow drag takes hold once the finger has been in for 0.2 s, a quick stroke after 12 mm. |
 | Switch | Two choices. One press flips it. |
 | List | Three or more choices. A press shows them **in place of the dials**. A choice applies at once, so you can compare; **Done** brings the dials back, and so do 10 seconds with your hand away. **More** shows the next 14. |
 | Sets | The tabs at the bottom. Live's own named sets where the script can read them, then **More** for every control without one, so nothing is missing. Plug-ins are numbered: 1-8, 9-16 and so on. A rack has its macros. |
@@ -42,10 +42,9 @@ They appear on the panel.
 **Different from the spec.** Dials keep the one-finger drag instead of pinch and twist, and two quick
 taps replace the double pinch.
 
-**Not checked with real Live yet.** The script reads Live's named sets from files that Ableton doesn't
-document. If they aren't where it looks, every device gets numbered sets instead, and
-`livevr.log` says so. Also open: whether one turn of a dial is one Undo, and whether plug-ins report
-their choices as lists.
+**With real Live.** Tried in Live 12 on 2026-12-29: the sets have their names, and one Undo takes back one
+turn of a dial. Plug-ins show their choices as dials, not lists. The names come from files that Ableton
+doesn't document; if a later Live moves them, devices get numbered sets and `livevr.log` says so.
 
 ## Try it
 
@@ -87,7 +86,8 @@ cp -R LiveVR-main/remote_script/LiveVR/ ~/Music/Ableton/User\ Library/Remote\ Sc
 
 1. Open the palm menu and press **Produce**. The device panel is above the mixer.
 2. Select devices in Live and on the panel: each follows the other. Names and values match.
-3. Drag a dial, then tap it twice quickly: it goes back to its default.
+3. Drag a dial, then tap it twice quickly: it goes back to its default. Try it
+   on several, near the edges too.
 4. Turn one dial and press Undo in Live **once**. Does the whole turn go back?
 5. Flip a switch. Open a list, try a few choices, press **Done**.
 6. Go through the sets at the bottom, up to **More**.
@@ -95,6 +95,6 @@ cp -R LiveVR-main/remote_script/LiveVR/ ~/Music/Ableton/User\ Library/Remote\ Sc
 8. Turn the device off and on.
 9. Select the plug-in.
 
-Most useful to hear back: are the sets named or numbered, does one Undo take back one turn, and do the
-two quick taps ever happen when you didn't mean them? If something doesn't work, the script's log is
+Most useful to hear back: do two quick taps reset a dial every time, do they ever happen when you didn't mean
+them, and does a slow drag still take hold soon enough? If something doesn't work, the script's log is
 `~/Music/Ableton/User Library/Remote Scripts/LiveVR/logs/livevr.log`.

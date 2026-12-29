@@ -44,13 +44,13 @@ static class Program
         return m;
     }
 
-    static string Taps(params (float down, float up, bool dragged)[] presses)
+    static string Taps(params (float down, float up, bool tap)[] presses)
     {
         var taps = new QuickTaps();
         return string.Join(" ", presses.Select(p =>
         {
             taps.Press(p.down);
-            return taps.Release(p.up, p.dragged) ? "default" : "-";
+            return taps.Release(p.up, p.tap) ? "default" : "-";
         }));
     }
 
@@ -123,12 +123,12 @@ static class Program
         m.ShowSet(-1);
         Same("not past the ends", 1, m.Set);
 
-        Same("two quick taps", "- default", Taps((0f, 0.1f, false), (0.3f, 0.4f, false)));
-        Same("three don't make two pairs", "- default -", Taps((0f, 0.1f, false), (0.3f, 0.4f, false), (0.6f, 0.7f, false)));
-        Same("too slow", "- -", Taps((0f, 0.1f, false), (0.6f, 0.7f, false)));
-        Same("a long press", "- -", Taps((0f, 0.1f, false), (0.3f, 0.9f, false)));
-        Same("two short strokes", "- -", Taps((0f, 0.1f, true), (0.3f, 0.4f, true)));
-        Same("a tap, then a stroke", "- -", Taps((0f, 0.1f, false), (0.3f, 0.4f, true)));
+        Same("two quick taps", "- default", Taps((0f, 0.1f, true), (0.3f, 0.4f, true)));
+        Same("three don't make two pairs", "- default -", Taps((0f, 0.1f, true), (0.3f, 0.4f, true), (0.6f, 0.7f, true)));
+        Same("too slow", "- -", Taps((0f, 0.1f, true), (0.7f, 0.8f, true)));
+        Same("a long press", "- -", Taps((0f, 0.1f, true), (0.3f, 0.9f, false)));
+        Same("two short strokes", "- -", Taps((0f, 0.1f, false), (0.3f, 0.4f, false)));
+        Same("a tap, then a stroke", "- -", Taps((0f, 0.1f, true), (0.3f, 0.4f, false)));
 
         Console.WriteLine(_failed == 0 ? "All good." : _failed + " failed.");
         return _failed == 0 ? 0 : 1;
