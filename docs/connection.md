@@ -1,4 +1,4 @@
-# Connection (Phase 1)
+# Connection
 
 The first time you open the app it shows one panel: choose your Mac, type the code from Terminal, done.
 After that it connects by itself. When the connection drops, the panels say so, and when it lasts, a
@@ -37,9 +37,6 @@ Amber means not connected. Red is only for recording.
 **Settings > Connection > Details** shows both links, how fast they answer, and **Use another Mac**. Your
 pairing stays until the new one works.
 
-This also fixes a bug: when the bridge stopped while Live stayed open, clips and faders looked connected
-but did nothing.
-
 ## On the Mac
 
 - Pairings are in `~/Library/Application Support/LiveVR/paired.json`. The bridge writes it, the Live script reads it.
@@ -47,42 +44,13 @@ but did nothing.
   headset then asks to pair again.
 - `tools/fake_headset.py` and `tools/osc_probe.py` pair themselves on the bridge's own Mac.
 
-The times are first guesses. They are at the top of `Interaction/ConnectionWatch.cs` and
+The times are at the top of `Interaction/ConnectionWatch.cs` and
 `Net/BridgeClient.cs`, and checked by `tools/connection-check` against the real bridge.
 
-## Try it
+## Check it in the headset
 
-The app, the bridge and the Live script change **together**. An old one doesn't work with a new one.
-
-### 1. Get the files (Mac, zsh)
-
-After the pull request is merged, stop the bridge (Ctrl+C) and quit Live. On GitHub open the repo and
-choose **Code > Download ZIP**. If you started the bridge from `~/Downloads/LiveVR-main`, its Python setup
-is in that folder, so this makes a new one:
-
-```zsh
-cd ~/Downloads
-rm -rf LiveVR-main && unzip -q LiveVR-main.zip
-UNITY_PROJECT="/Volumes/1Tb/Unity Projects/livevrtest"
-cp -R LiveVR-main/unity/Assets/LiveVR/ "$UNITY_PROJECT/Assets/LiveVR/"
-cp -R LiveVR-main/remote_script/LiveVR/ ~/Music/Ableton/"User Library/Remote Scripts/LiveVR/"
-cd LiveVR-main/bridge
-python3 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt
-python -m livevr_bridge
-```
-
-That deletes the old `LiveVR-main` folder, with the latency logs in its `bridge/logs`. Copy them out first
-if you want to keep them. The bridge should say **No headset is paired yet**. Leave it running, and open Live.
-
-### 2. Unity
-
-1. Switch to Unity and wait for it to compile. The Console should have no red errors.
-2. Open the `LiveVR Perform` scene. There is nothing to add.
-3. **File > Build Profiles > Build And Run**.
-
-Pressing Play in the Editor pairs separately, with its own code.
-
-### 3. In the headset
+To pair from the start again, stop the bridge, run `python -m livevr_bridge --forget`, and start the bridge
+and Live again.
 
 1. Only the connection panel shows, with your Mac on it. Press its row.
 2. Type a wrong code once: the boxes turn amber. Then type the one in Terminal. Your panels open.
@@ -92,6 +60,3 @@ Pressing Play in the Editor pairs separately, with its own code.
 5. Quit Live. After a few seconds everything dims with **Waiting for Live**. Open it again.
 6. Turn the headset's Wi-Fi off for 10 s and on again. It says **Lost**, then **Connected again**.
 7. Open **Settings** from the palm menu, then **Connection > Details**.
-
-Most useful to hear back: are the keys **easy to hit**, do the banner and the panel come **too early or too
-late**, and does it ever say it lost the Mac **while the music is fine**?

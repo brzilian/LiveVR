@@ -18,8 +18,8 @@ Every panel, and the dock, has the same bar below its near edge. It works the sa
 | 26 cm above your eyes or higher | leans forward 30°, face down toward you |
 
 In between it changes gradually. It changes only while you hold the bar, so a panel stays as you
-left it when you nod or stand up. A panel whose tilt doesn't fit its height, such as one placed
-before this version or one that opened above another, keeps its tilt until you move it, and is
+left it when you nod or stand up. A panel whose tilt doesn't fit its height, such as one
+that opened above another, keeps its tilt until you move it, and is
 corrected over the first 6 cm.
 
 The panel turns about its bar, because the bar stays in your hand. So if you lift it straight up
@@ -34,9 +34,9 @@ Settings are on each panel's **PanelPlacement** component while the app runs: *T
 (first placement, and the tilt low down; 0 is flat), *Below Eyes*, *Forward Degrees* and *Above Eyes*.
 The logic is in `Interaction/PanelCarry.cs`; `tools/carry-check` tests it with made-up hands.
 
-## Test it on the Quest
+## Check it in the headset
 
-1. Switch to Unity and wait for it to compile. The Console should have no red errors.
+1. Hold a left pinch for 1.5 s, away from the bars, to start from the standard layout.
 2. Pinch the clip launcher's bar and let go without moving: the panel must not move.
 3. Lift the panel slowly from low to high. It should be upright at eye level and lean toward you above it.
 4. Hold the bar with one hand. It opens, with a grip at each end. Pinch the free grip: the panel must not jump.
@@ -44,6 +44,3 @@ The logic is in `Interaction/PanelCarry.cs`; `tools/carry-check` tests it with m
 6. Turn it, let go with one hand, and carry it on: the turn stays. Try letting go with either hand first.
 7. Quit the app and start it again: place, tilt and turn are as you left them.
 8. Hold a panel with the right hand and pinch the bar with the left for more than 1.5 s: the other panels must not recenter.
-
-Most useful to hear back: does a panel come **too close to your face** on the way up, does it
-**shake or let go** while two hands turn it, and are 50° and 30° the right angles?

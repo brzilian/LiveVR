@@ -1,4 +1,4 @@
-# Drum and note pads (Phase 1)
+# Drum and note pads
 
 One panel with 40 mm pads (36 or 46 mm if you choose so in the [settings](palm-menu.md)), 12 mm between them. **Drum** plays a Drum Rack on 16 pads,
 **Note** plays any other instrument on 32 (8 across and 4 up).
@@ -40,46 +40,10 @@ its settings, its place, and whether it is hidden.
 **Different from the spec.** 8 x 4 notes instead of 8 x 8, and velocity is a press and drag
 instead of a pinch ring. Note names use `#` and `b`, because the default font has no music signs.
 
-## Try it
+## Check it in the headset
 
-These steps start from the merged version.
-
-### 1. Get the files (Mac, zsh)
-
-On GitHub, open the repo and choose **Code > Download ZIP**. Then in Terminal:
-
-```zsh
-cd ~/Downloads
-rm -rf LiveVR-main && unzip -q LiveVR-main.zip
-UNITY_PROJECT="/Volumes/1Tb/Unity Projects/livevrtest"
-cp -R LiveVR-main/unity/Assets/LiveVR/ "$UNITY_PROJECT/Assets/LiveVR/"
-cp -R LiveVR-main/remote_script/LiveVR/ ~/Music/Ableton/User\ Library/Remote\ Scripts/LiveVR/
-```
-
-The bridge app works as it did before the pads: any version you have running is fine.
-`rm -rf` removes the old `LiveVR-main` folder, with its bridge and the latency logs in
-`bridge/logs`. If your bridge runs from there, set it up again as in
-[the setup guide](setup.md#2-mac-the-bridge).
-
-### 2. Live
-
-1. Quit and reopen Live, so it loads the new Remote Script.
-2. **Settings > Link, Tempo & MIDI**, under **MIDI Ports**: for the **IAC Driver (Bus 1)** input,
-   keep **Track** on and **MPE** off. An earlier version of these steps had you turn MPE on for
-   16 pitches in Drum mode, which are gone.
-3. Use a set with a Drum Rack track and one or two instrument tracks. Set **MIDI From** to
-   **All Ins** or **IAC Driver (Bus 1)**.
-
-### 3. Unity
-
-1. Switch to Unity and wait for it to compile. The Console should have no red errors.
-2. Open the `LiveVR Perform` scene. There is nothing to add: **LiveVR App** now has
-   **Show Pads** ticked.
-3. **File > Build Profiles > Build And Run**.
-
-### 4. In the headset
-
-The pads are to the right of the clip launcher.
+Use a set with a Drum Rack track and one or two instrument tracks, with **MIDI From** set to **All Ins** or
+**IAC Driver (Bus 1)**. In Live's MIDI settings, that input needs **Track** on and **MPE** off.
 
 1. Press **Drum**. The red dot comes on, and the names and colors match the Drum Rack.
 2. Play a few drums. If the kit has more than 16, press **Pads up**.
@@ -88,6 +52,3 @@ The pads are to the right of the clip launcher.
 5. Press **Velocity**, drag on a pad, and press **Velocity** again.
 6. Launch a clip on the pads' track: the pads light up in time with it.
 7. Hide and show the panel from the dock while holding a note: the note must stop.
-
-Most useful to hear back: do fast taps on neighboring pads ever play the wrong one, and is
-turning to the right to play comfortable?

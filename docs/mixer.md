@@ -1,6 +1,6 @@
-# Mixer panel (Phase 1)
+# Mixer panel
 
-The second Phase 1 panel: a strip for each of the eight tracks the clip launcher
+A strip for each of the eight tracks the clip launcher
 shows, plus the master, on the same smoked glass. Spec: MIX-1, MIX-2, MIX-3.
 
 ```
@@ -61,64 +61,15 @@ quantize and clip length only.
 **Different from the spec.** The spec keeps pan for the Produce workspace and as a dial.
 Here it is a slider, because a 48 mm dial is wider than the 46 mm strip, and it shows in Perform
 too. Untick **LiveVRApp > Mixer Pan** to hide it. Sends use the faders, one send at a time, instead of
-four small dials on every track, which would need 78 mm more depth and cover most of the device panel. Meters were planned for Phase 2.
+four small dials on every track, which would need 78 mm more depth and cover most of the device panel.
 
 **Not in this panel yet:** a fine mode for faders.
 
-**Not checked with real Live yet:** the sends and return tracks. Ableton documents that a track has one send
-per return track; that a send ends at 0 dB is how Live's own mixer shows it.
+## Check it in the headset
 
-## Try it
-
-### 1. Get the files (Mac, zsh)
-
-After the pull request is merged, on GitHub open the repo and choose
-**Code > Download ZIP**. Then in Terminal:
-
-```zsh
-cd ~/Downloads
-rm -rf LiveVR-main && unzip -q LiveVR-main.zip
-UNITY_PROJECT="/Volumes/1Tb/Unity Projects/livevrtest"
-cp -R LiveVR-main/unity/Assets/LiveVR/ "$UNITY_PROJECT/Assets/LiveVR/"
-cp -R LiveVR-main/remote_script/LiveVR/ ~/Music/Ableton/User\ Library/Remote\ Scripts/LiveVR/
-```
-
-### 2. Live
-
-1. Quit and reopen Live, so it loads the new Remote Script.
-2. Use your clip launcher test set (more than 8 tracks). Include one MIDI track with no
-   instrument, and one group if you like. **Turn your speakers down a little** for the first try.
-3. Check it without the headset:
-
-   ```zsh
-   cd ~/Downloads/LiveVR-main && python3 tools/osc_probe.py --seconds 10 --meters
-   ```
-
-   You should see a `/livevr/mixer` line per track with its dB value, a last one for the
-   master, and `meters` lines that move while something plays. Move a fader in Live: a new
-   `/livevr/mixer` line appears. `/livevr/return` lines list the return tracks, and turning a send
-   in Live prints a new `/livevr/sends` line.
-
-### 3. Unity
-
-1. Switch to Unity and wait for it to compile. The Console should have no red errors.
-2. Open the `LiveVR Perform` scene. There is nothing to add: **LiveVR App** now has
-   **Show Mixer** ticked.
-3. **File > Build Profiles > Build And Run**.
-
-Quick check in the Editor (optional): untick **Show Clip Launcher** so the mixer opens
-straight ahead, set **Mac Address** to `127.0.0.1`, and press Play. Drag faders with the
-mouse. Undo both changes before building.
-
-### 4. In the headset
-
-Hold a hand over the mixer to open it, and press **Pin** if you want it to stay open for these steps.
-
-The mixer opens to the left of the clip launcher; turn your head about 80 degrees, or
-pinch the handle below it and put it where you like.
-
-If you placed the mixer before it got wider, it may now overlap the clip launcher: move it
-by its handle, or hold a left pinch for 1.5 s to put both panels back side by side.
+Use a set with more than 8 tracks, one of them a MIDI track with no instrument, and **turn your speakers
+down a little**. `python3 tools/osc_probe.py --seconds 10 --meters` shows what Live sends without the
+headset. Hold a hand over the mixer to open it, and press **Pin** to keep it open for these steps.
 
 1. Names, colors, dB values and lit buttons match Live.
 2. Brush a fader: nothing moves. Press down on it away from its cap and hold still: the cap
@@ -145,11 +96,3 @@ by its handle, or hold a left pinch for 1.5 s to put both panels back side by si
 6. Pin the mixer on a send and take your hand away: it stays on that send.
 7. Move one send fader and press Undo in Live **once**. Does the whole move go back?
 8. Try the same in the other workspace.
-
-Most useful to hear back: does a fader **grab when you want it to** and **stay put when you
-let go**? Two settings on **LiveVR App** change the feel:
-
-- **Fader Slow Gain** (0.35): how much of a slow finger movement counts. Lower is calmer; 1
-  makes the fader follow your finger exactly.
-- **Press Depth Mm** (6): how deep to press before a fader takes hold. It also applies to
-  tiles and buttons.

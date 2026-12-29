@@ -1,5 +1,7 @@
 # Phase 1 spike: faster taps, fewer misses
 
+> Kept as written in December 2026. For current setup steps, see [the latency test rig](../latency-rig.md).
+
 Phase 0 left two problems (see [the latency plan](phase0-latency-plan.md#results)):
 
 - **About 115 ms from finger to sound** (Test 3). Press depth 0 didn't change it, so

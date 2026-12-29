@@ -7,7 +7,7 @@ using UnityEngine;
 namespace LiveVR
 {
     /// <summary>
-    /// Phase 0 spike in one component. Add it to an empty GameObject in a scene that
+    /// The latency test rig in one component; the app doesn't use it (see docs/latency-rig.md). Add it to an empty GameObject in a scene that
     /// has the Meta camera rig, passthrough and hand tracking, and press Play.
     ///
     /// It builds a small panel: four drum pads (notes 36-39) in front, a 4x4 clip

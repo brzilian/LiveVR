@@ -1,5 +1,7 @@
 # Phase 0 latency plan
 
+> Kept as written in December 2026. For current setup steps, see [the latency test rig](../latency-rig.md).
+
 **Question:** does a pad tap reach Live fast enough to play? The spec's Phase 0 exit
 gate is a **median tap-to-Live latency under 20 ms**, and NFR-1 adds **p95 under 35 ms**,
 on 5 GHz Wi-Fi.

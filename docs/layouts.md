@@ -1,4 +1,4 @@
-# Saved layouts (Phase 3)
+# Saved layouts
 
 Keep up to three arrangements of your panels for Perform and three for Produce, and switch between
 them with one press on the [palm menu](palm-menu.md).
@@ -53,31 +53,7 @@ Layouts are kept from your **front**: where your head was and which way you look
 The logic is in `Interaction/LayoutBook.cs`, checked by `tools/layout-check`; moving the panels is in
 `Panels/PanelLayouts.cs`.
 
-## Try it
-
-Only the app has changed. The bridge and Live's Remote Script stay as they are.
-
-### 1. Get the files (Mac, zsh)
-
-After the pull request is merged, on GitHub open the repo and choose
-**Code > Download ZIP**. Then in Terminal:
-
-```zsh
-cd ~/Downloads
-rm -rf LiveVR-main && unzip -q LiveVR-main.zip
-UNITY_PROJECT="/Volumes/1Tb/Unity Projects/livevrtest"
-cp -R LiveVR-main/unity/Assets/LiveVR/ "$UNITY_PROJECT/Assets/LiveVR/"
-```
-
-### 2. Unity
-
-1. Switch to Unity and wait for it to compile. The Console should have no red errors.
-2. Open the `LiveVR Perform` scene. There is nothing to add.
-3. Optional, without the headset: press Play, click the Game view, and press **M** to open the menu.
-   Click its buttons with the mouse.
-4. **File > Build Profiles > Build And Run**.
-
-### 3. In the headset
+## Check it in the headset
 
 1. Look straight ahead, open the palm menu and press **Recenter**, so that your front is exact.
 2. Arrange the panels, then press the first empty button. It turns cyan and gets a map and a name.
@@ -89,6 +65,3 @@ cp -R LiveVR-main/unity/Assets/LiveVR/ "$UNITY_PROJECT/Assets/LiveVR/"
 7. Press **Produce**: it has three buttons of its own. Go back to **Perform**: yours are still there.
 8. Turn your chair, press **Recenter**, then **1**: the layout opens around your new front.
 9. Quit the app and open it again: the panels and the layouts are as you left them.
-
-Most useful to hear back: is the wider menu **comfortable to reach and hold up**, are the maps
-**clear enough** to tell layouts apart, and does a layout ever open **in the wrong place**?
