@@ -173,6 +173,13 @@ namespace LiveVR.Net
         public string ScaleName { get; private set; } = "";
         public int[] ScaleIntervals { get; private set; } = new int[0];
 
+        /// <summary>The selected device, with one set of its controls.</summary>
+        public DeviceModel Device { get; } = new DeviceModel();
+        /// <summary>Live reports the device. If this stays false, the script there is older than the device panel.</summary>
+        public bool DeviceKnown => _deviceOn && Connected && Time.unscaledTime - Device.LastReport < PadsQuietAfter;
+        bool _deviceOn;
+        float _nextDeviceShow;
+
         /// <summary>The clip that the step sequencer has open.</summary>
         public StepClip Steps { get; } = new StepClip();
         /// <summary>That clip's Drum Rack, like <see cref="DrumBanks"/>.</summary>
@@ -217,6 +224,7 @@ namespace LiveVR.Net
         void Awake()
         {
             Allocate();
+            Device.Send = (address, args) => Send(address, args);
             Steps.Send = SendStep;
             Steps.SendLength = beats => Send("/livevr/seq/clip_length", Steps.Id, beats);
             Steps.SendDouble = beats => Send("/livevr/seq/double", Steps.Id, beats);
@@ -292,6 +300,14 @@ namespace LiveVR.Net
         public void SetMacro(int rackId, int macro, float value) => Send("/livevr/macro/set", rackId, macro, value);
         /// <summary>Selects the next (1) or previous (-1) rack in the set, in Live too.</summary>
         public void MoveRack(int step) => Send("/livevr/rack/move", step);
+
+        /// <summary>The device panel is up. Only then does the script report the device.</summary>
+        public void ShowDevice(bool on)
+        {
+            _deviceOn = on;
+            _nextDeviceShow = Time.unscaledTime + 1f;
+            Send("/livevr/device/show", on ? 1 : 0);
+        }
 
         /// <summary>Drums or notes on the pads. <paramref name="arm"/> also arms their track in Live.</summary>
         public void SetPadsMode(int mode, bool arm)
@@ -470,9 +486,14 @@ namespace LiveVR.Net
                 Send("/livevr/workspace", workspace);
                 _nextPadsMode = 0f;
                 _nextStepsShow = 0f;
+                _nextDeviceShow = 0f;
                 ForgetPads(); // Live may have restarted and count its ids from 1 again
             }
-            else if (!connected && _wasConnected) ForgetSteps(); // and not when it is back: the fresh copy may be here already
+            else if (!connected && _wasConnected) // and not when it is back: the fresh copy may be here already
+            {
+                Device.Forget();
+                ForgetSteps();
+            }
             _wasConnected = connected;
             // Opening a set starts the script afresh, and it then waits to be told about the pads.
             // That can be too quick to show as a lost connection; only their reports stop.
@@ -492,6 +513,12 @@ namespace LiveVR.Net
                 ForgetSteps();
                 ShowSteps(true);
             }
+            if (connected && _deviceOn && !DeviceKnown && now >= _nextDeviceShow)
+            {
+                Device.Forget();
+                ShowDevice(true);
+            }
+            Device.Update(now);
             Steps.Update(now);
             _edits.Step(now);
 
@@ -515,6 +542,12 @@ namespace LiveVR.Net
 
         void Handle(string address, List<object> a, long receivedMicros)
         {
+            const string device = "/livevr/device/";
+            if (address.StartsWith(device, StringComparison.Ordinal))
+            {
+                Device.Handle(address.Substring(device.Length), a, Time.unscaledTime);
+                return;
+            }
             switch (address)
             {
                 case "/livevr/tempo": Tempo = Osc.Float(a, 0); break;

@@ -48,6 +48,7 @@ def main() -> None:
     ap.add_argument("--size", type=int, default=8, help="session ring width and height (the panel uses 8)")
     ap.add_argument("--progress", action="store_true", help="also print playing clips' loop progress and the song position")
     ap.add_argument("--meters", action="store_true", help="also print the output meters")
+    ap.add_argument("--device", action="store_true", help="also print the selected device, as the device panel gets it")
     args = ap.parse_args()
 
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -56,6 +57,8 @@ def main() -> None:
     dest = (args.host, args.port)
     key = args.key or PairingStore().key_for("Test tools on this Mac").hex()
     sock.sendto(osc.encode("/livevr/hello", args.reply_port, args.size, args.size, key), dest)
+    if args.device:
+        sock.sendto(osc.encode("/livevr/device/show", 1), dest)
     if args.fire:
         sock.sendto(osc.encode("/livevr/clip/fire", *args.fire), dest)
 
@@ -95,6 +98,12 @@ def main() -> None:
                 print("position", ".".join(str(v) for v in a))
         elif address in ("/livevr/rack", "/livevr/macro", "/livevr/tempo", "/livevr/playing", "/livevr/transport"):
             key = (address, a[1] if address == "/livevr/macro" else 0)
+            if shown.get(key) != a:
+                shown[key] = a
+                print(address, a)
+        elif address.startswith("/livevr/device/"):
+            what = address.rsplit("/", 1)[1]
+            key = (address, a[{"chip": 1, "sets": 1, "control": 2}[what]] if what in ("chip", "sets", "control") else 0)
             if shown.get(key) != a:
                 shown[key] = a
                 print(address, a)

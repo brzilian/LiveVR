@@ -416,6 +416,33 @@ namespace LiveVR.UI
             i.Line(13.6f, 11f, 13.6f, 16f, 1.6f);
         });
 
+        /// <summary>A padlock: a macro holds this.</summary>
+        public static Mesh LockIcon(float size) => Drawn("Lock icon", size, 0f, i =>
+        {
+            i.Line(8f, 11f, 8f, 7.5f, 2f);
+            i.Line(16f, 11f, 16f, 7.5f, 2f);
+            i.Arc(12f, 7.5f, 4f, -90f, 90f, 2f);
+            i.Area(5.5f, 11f, 18.5f, 11f, 18.5f, 21f, 5.5f, 21f);
+        });
+
+        /// <summary>An open ring with a bar: on and off.</summary>
+        public static Mesh PowerIcon(float size) => Drawn("Power icon", size, 0f, i =>
+        {
+            i.Line(12f, 4f, 12f, 10.5f, 2.4f);
+            i.Arc(12f, 13f, 7f, 40f, 320f, 2.4f);
+        });
+
+        /// <summary>Lines with a dot before each: a list to choose from.</summary>
+        public static Mesh ListIcon(float size) => Drawn("List icon", size, 0f, i =>
+        {
+            for (int k = 0; k < 3; k++)
+            {
+                float y = 7f + 5f * k;
+                i.Line(10f, y, 20f, y, 2.2f);
+                i.Dot(5f, y, 1.7f);
+            }
+        });
+
         /// <summary>Rubs out the last digit.</summary>
         public static Mesh DeleteIcon(float size) => Drawn("Delete icon", size, 0f, i =>
         {

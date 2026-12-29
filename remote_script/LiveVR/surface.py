@@ -34,6 +34,15 @@ Messages in (UDP 9010):
       land on another track when the window moves. -1 is the master (volume and pan only).
   /livevr/macro/set     i rack_id i macro f value      0..1; ignored unless rack_id is the rack shown now
   /livevr/rack/move     i step                         select the next (1) or previous (-1) rack in the set
+  /livevr/device/show    i on                          the device panel is up; until then nothing is sent for it
+  /livevr/device/step    i step                        the next (1) or previous (-1) track, or chain inside a rack
+  /livevr/device/select  i list_id i device            select it; the selected rack: go inside; -1: back to the rack
+  /livevr/device/set     i id i set                    show this set of up to 8 controls
+  /livevr/device/value   i id i param f value          0..1 for a range, else the number of the choice
+  /livevr/device/default i id i param                  a range back to its default
+  /livevr/device/on      i id i on
+  /livevr/device/choices i id i param i first          asks for 14 names of a list's choices
+      list_id and id are those of /livevr/device/place and /shown; anything for an older one is ignored.
   /livevr/pads/mode     i mode i arm                   the pads play 0 drums or 1 notes; arm 1 arms their track
   /livevr/pads/step     i step                         the pads' next (1) or previous (-1) track that fits; arms it
   /livevr/pads/arm                                     arm the pads' track
@@ -77,6 +86,16 @@ Messages out (to the headset, default UDP 9011):
   /livevr/rack  i rack_id i macros s track s rack i rgb i on     macros 0: no rack to show
   /livevr/macro i rack_id i macro f value s text s name i enabled i mapped
       value 0..1; rack and macros are sent again every second
+  /livevr/device/place i list_id i where s name i number i count i rgb i devices i selected s rack
+      where: 0 track 1 chain 2 drum; rack: the one that chain is in, "" on a track; selected -1: no devices
+  /livevr/device/chip  i list_id i device s name i kind i on       kind: 0 device 1 rack 2 plug-in 3 rack with no chains
+  /livevr/device/shown i id s name i kind i has_switch i on i active i set i sets
+      active 0: it is off, or the rack around it is
+  /livevr/device/sets  i id i first s name ...
+  /livevr/device/control i id i set i slot i param i kind f value s text s name i state i choices
+      kind: 0 none 1 range 2 switch 3 list; state: 1 a macro holds it + 2 no effect now + 4 automated.
+      All of these are sent again every second.
+  /livevr/device/choices i id i param i first s name ...
   /livevr/pads/track i id i mode s track i rgb s instrument i armed     rgb -1: no track fits
   /livevr/pads/bank  i id i lowest_note (s name i rgb) x 16     rgb -1: an empty pad
   /livevr/pads/note  i note f delay f length           Live is about to play this; times in beats
@@ -101,6 +120,7 @@ import socket
 from ableton.v2.control_surface import ControlSurface
 
 from . import osc
+from .device import DeviceMirror
 from .edits import DONE, REFUSED, Edits
 from .pairing import is_paired
 from .pads import PadsMirror
@@ -127,7 +147,9 @@ EDIT_COMMANDS = REQUESTS | frozenset([
     "/livevr/seq/length", "/livevr/seq/clip_length", "/livevr/seq/double",
 ])
 # These don't make Live select another clip. After any other, the sequencer stays on its clip for a moment.
-QUIET_COMMANDS = ("/livevr/hello", "/livevr/ping", "/livevr/workspace", "/livevr/seq/", "/livevr/mixer/", "/livevr/macro/")
+QUIET_COMMANDS = ("/livevr/hello", "/livevr/ping", "/livevr/workspace", "/livevr/seq/", "/livevr/mixer/", "/livevr/macro/",
+                  "/livevr/device/show", "/livevr/device/set", "/livevr/device/value", "/livevr/device/default",
+                  "/livevr/device/on", "/livevr/device/choices")
 
 logger = logging.getLogger("livevr")
 
@@ -152,6 +174,8 @@ class LiveVRSurface(ControlSurface):
         self._pads_ticks = 0
         self._seq = SequencerMirror()
         self._seq_error = None
+        self._device = DeviceMirror()
+        self._device_error = None
         self._edits = Edits()
         self._sock = None
         try:
@@ -229,6 +253,7 @@ class LiveVRSurface(ControlSurface):
         self._push_transport(song)
         self._push_mixer(song)
         self._push_macros(song)
+        self._push_device(song)
         self._push_pads(song)
         self._push_sequencer(song)
         self._update_highlight()
@@ -269,6 +294,18 @@ class LiveVRSurface(ControlSurface):
             if str(exc) != self._macro_error:
                 self._macro_error = str(exc)
                 logger.exception("Could not read the rack's macros")
+
+    def _push_device(self, song):
+        try:
+            for address, args in self._device.diff(song):
+                self._send(address, args)
+        except Exception as exc:
+            self._report_device(exc, "read")
+
+    def _report_device(self, exc, doing):
+        if str(exc) != self._device_error:
+            self._device_error = str(exc)
+            logger.exception("Could not %s the device", doing)
 
     def _push_pads(self, song):
         ticks, self._pads_ticks = self._pads_ticks, self._pads_ticks + 1
@@ -368,6 +405,7 @@ class LiveVRSurface(ControlSurface):
             self._mirror.reset()
             self._pads.reset()
             self._seq.reset()
+            self._device.reset()
             self._highlight = None
             logger.info("Headset registered at %s:%d", *self._headset)
             self.show_message("LiveVR: headset connected (%s)" % addr[0])
@@ -406,6 +444,8 @@ class LiveVRSurface(ControlSurface):
             if found is not None:
                 song.view.selected_track = found[0]
                 song.view.select_device(found[1])
+        elif address.startswith("/livevr/device/") and args:
+            self._handle_device(song, address[len("/livevr/device/"):], args)
         elif address.startswith("/livevr/pads/"):
             self._handle_pads(song, address[len("/livevr/pads/"):], [int(a) for a in args])
         elif address.startswith("/livevr/seq/") and args:
@@ -498,6 +538,34 @@ class LiveVRSurface(ControlSurface):
         elif what == "arm":
             self._pads.arm(song, set_arm)
         self._pads_ticks = 0  # show the change on this tick
+
+    def _handle_device(self, song, what, args):
+        # Live refuses some changes, e.g. on a frozen track. That must not hold up the other messages.
+        device = self._device
+        try:
+            a = [int(x) for x in args[:2]]
+            if what == "show":
+                device.show(a[0])
+            elif what == "step":
+                device.step(song, a[0])
+            elif len(args) < 2:
+                return
+            elif what == "select":
+                device.select(song, *a)
+            elif what == "set":
+                device.open_set(*a)
+            elif what == "default":
+                device.set_default(*a)
+            elif what == "on":
+                device.set_on(*a)
+            elif what == "value" and len(args) >= 3:
+                device.set_value(a[0], a[1], float(args[2]))
+            elif what == "choices" and len(args) >= 3:
+                names = device.choices(a[0], a[1], int(args[2]))
+                if names is not None:
+                    self._send("/livevr/device/choices", names)
+        except Exception as exc:
+            self._report_device(exc, "change")
 
     def _handle_sequencer(self, song, what, args):
         # Live refuses some changes, e.g. on a frozen track. That must not hold up the other messages.

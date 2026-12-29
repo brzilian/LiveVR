@@ -48,6 +48,8 @@ namespace LiveVR.Interaction
         public float Value { get; private set; }
         public bool IsHeld => _finger >= 0 || _pointer;
         public bool IsHovered { get; private set; }
+        /// <summary>The finger has moved since it took hold, even if the value was at its end already.</summary>
+        public bool Dragged { get; private set; }
 
         protected const float Thickness = 0.012f, Lift = 0.004f;
         const float CapLength = 0.009f, GrooveWidth = 0.010f, End = 0.005f;
@@ -203,11 +205,13 @@ namespace LiveVR.Interaction
         void Begin()
         {
             _raw = Value;
+            Dragged = false;
             Grabbed?.Invoke();
         }
 
         void Move(float meters)
         {
+            if (meters != 0f) Dragged = true;
             _raw = Mathf.Clamp(_raw + meters / DragLength * Range, min, max);
             float v = !float.IsNaN(detent) && Mathf.Abs(_raw - detent) <= detentWidth * Range ? detent : _raw;
             if (v == Value) return;

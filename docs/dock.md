@@ -17,7 +17,7 @@ stays small until you reach for it.
 
 | Part | Behavior |
 | --- | --- |
-| Icons | Mixer, Session (the clip launcher), Macros, [Pads](pads.md), in Produce Steps (the [step sequencer](sequencer.md)), and [Transport](transport.md), 48 mm each. One press hides the panel; one more brings it back **where it was**. It shrinks into its icon and grows out of it in about 0.3 s. |
+| Icons | Mixer, Session (the clip launcher), Macros (in Produce [Device](device.md)), [Pads](pads.md), in Produce Steps (the [step sequencer](sequencer.md)), and [Transport](transport.md), 48 mm each. One press hides the panel; one more brings it back **where it was**. It shrinks into its icon and grows out of it in about 0.3 s. |
 | Showing or hidden | A panel that shows has a lit tile with a cyan bar. A hidden one is only an outline. |
 | Before you touch | The icon under your finger gets a cyan rim. |
 | Remembered | What is hidden stays hidden the next time you open the app, separately for Perform and Produce. |
@@ -33,7 +33,7 @@ stays small until you reach for it.
 | Closing | 0.8 s after your hand has left. Never while you hold a fader. |
 | Pin | At the bottom right of the open mixer. Cyan **Pinned** keeps it open when your hand leaves; press again to let it close. It is remembered, and a pinned mixer comes back open from the dock. |
 | Edge | Turns cyan when a hand is near and the mixer is about to open or is in use. |
-| Over other panels | The open mixer covers the lower edge of the macros panel. What it covers is hidden and can't be pressed until the mixer closes, and the rest of that panel dims to half. With the mixer pinned, the rest stays bright. A panel that reaches over the mixer from above, like the corner of the clip launcher, keeps working. |
+| Over other panels | The open mixer covers the lower edge of the macros or device panel. What it covers is hidden and can't be pressed until the mixer closes, and the rest of that panel dims to half. With the mixer pinned, the rest stays bright. A panel that reaches over the mixer from above, like the corner of the clip launcher, keeps working. |
 
 The macros panel now starts above the compact mixer rather than to the right of the clip
 launcher, so everything needs less turning of your head.
